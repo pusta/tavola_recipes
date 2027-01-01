@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tavola"
-version = "0.1.0"
+version = "0.7.0"
 description = "Tavola recipe manager: API and web host"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"

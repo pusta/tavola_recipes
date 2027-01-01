@@ -1,36 +1,56 @@
 import { type FormEvent, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import {
   ApiError,
   createRecipe,
   getRecipe,
-  type Recipe,
+  type ImportedRecipe,
   type RecipeDraft,
   updateRecipe,
 } from "./api";
 import { Field, TextArea } from "./Field";
+import { Icon } from "./Icon";
 import { NotFound } from "./Layout";
 import { explain, Notice } from "./Notice";
 import { formatLines, parseLines } from "./recipeText";
 import { useLoad, useTitle } from "./useLoad";
 
-/** Writes a new recipe at /recipes/new, or edits the one named in the address. */
+/**
+ * Writes a new recipe at /recipes/new, or edits the one named in the address.
+ * A new recipe may start from a draft handed over by the import screen.
+ */
 export function RecipeEditor() {
   const { id } = useParams();
+  const imported = (useLocation().state as { imported?: ImportedRecipe } | null)?.imported;
   const loaded = useLoad(() => (id ? getRecipe(id) : Promise.resolve(null)), [id]);
-  useTitle(id ? "Edit recipe" : "Write a recipe");
+  const heading = id ? "Edit recipe" : imported ? "Review recipe" : "Write a recipe";
+  useTitle(heading);
 
   if (loaded.status === "loading") return null;
   if (loaded.status === "failed") {
     const missing = loaded.error instanceof ApiError && [404, 422].includes(loaded.error.status);
     return missing ? <NotFound /> : <Notice>{explain(loaded.error)}</Notice>;
   }
-  return <RecipeForm key={id} recipe={loaded.data} />;
+  if (id) return <RecipeForm key={id} id={id} heading={heading} initial={loaded.data} />;
+  return (
+    <RecipeForm heading={heading} initial={imported?.recipe ?? null} review={reviewNote(imported)} />
+  );
+}
+
+function reviewNote(imported: ImportedRecipe | undefined): string | undefined {
+  if (!imported) return undefined;
+  if (imported.missing.includes("steps")) {
+    return "We found the ingredients. Add the missing steps below.";
+  }
+  if (imported.missing.includes("ingredients")) {
+    return "We found the steps. Add the missing ingredients below.";
+  }
+  return "Check the ingredients and steps before saving.";
 }
 
 // Every field is held as the text in its box, and converted when saving.
-function toForm(recipe: Recipe | null) {
+function toForm(recipe: RecipeDraft | null) {
   const number = (value: number | null | undefined) => (value == null ? "" : String(value));
   return {
     title: recipe?.title ?? "",
@@ -68,9 +88,18 @@ function toDraft(form: Form): RecipeDraft {
   };
 }
 
-function RecipeForm({ recipe }: { recipe: Recipe | null }) {
+interface RecipeFormProps {
+  heading: string;
+  initial: RecipeDraft | null;
+  /** The saved recipe being edited. Without it, saving creates a new one. */
+  id?: string;
+  /** Shown above an imported draft. */
+  review?: string;
+}
+
+function RecipeForm({ heading, initial, id, review }: RecipeFormProps) {
   const navigate = useNavigate();
-  const [form, setForm] = useState(() => toForm(recipe));
+  const [form, setForm] = useState(() => toForm(initial));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -86,7 +115,7 @@ function RecipeForm({ recipe }: { recipe: Recipe | null }) {
     setProblem(null);
     try {
       const draft = toDraft(form);
-      const saved = recipe ? await updateRecipe(recipe.id, draft) : await createRecipe(draft);
+      const saved = id ? await updateRecipe(id, draft) : await createRecipe(draft);
       navigate(`/recipes/${saved.id}`, { replace: true, state: { saved: true } });
     } catch (error) {
       setProblem(
@@ -103,9 +132,15 @@ function RecipeForm({ recipe }: { recipe: Recipe | null }) {
 
   return (
     <form className="recipe-form" onSubmit={submit}>
-      <h1>{recipe ? "Edit recipe" : "Write a recipe"}</h1>
+      <h1>{heading}</h1>
+      {review && (
+        <p className="status" role="status">
+          <Icon name="import" />
+          {review}
+        </p>
+      )}
 
-      <Field label="Title" {...bind("title")} maxLength={200} required autoFocus={!recipe} />
+      <Field label="Title" {...bind("title")} maxLength={200} required autoFocus={!initial} />
       <TextArea
         label="Note"
         hint="A short introduction, shown under the title."
@@ -164,7 +199,7 @@ function RecipeForm({ recipe }: { recipe: Recipe | null }) {
         <button className="tv-button" type="submit" disabled={busy}>
           Save recipe
         </button>
-        <Link className="quiet-button" to={recipe ? `/recipes/${recipe.id}` : "/"}>
+        <Link className="quiet-button" to={id ? `/recipes/${id}` : "/"}>
           Cancel
         </Link>
       </div>

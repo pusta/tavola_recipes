@@ -16,6 +16,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Whatever the server sent to explain itself. */
+    readonly body?: unknown,
   ) {
     super(message);
   }
@@ -29,19 +31,23 @@ export function setSessionEndedHandler(handler: () => void) {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // A file goes as a form upload; anything else as JSON.
+  const isUpload = body instanceof FormData;
   // The session travels in a cookie the browser attaches by itself.
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined || isUpload ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : isUpload ? body : JSON.stringify(body),
   });
   if (response.status === 401 && path !== "/session") onSessionEnded();
   if (!response.ok) {
-    const detail = await response
-      .json()
-      .then((data) => data?.detail)
-      .catch(() => undefined);
-    throw new ApiError(response.status, typeof detail === "string" ? detail : response.statusText);
+    const data: unknown = await response.json().catch(() => undefined);
+    const detail = (data as { detail?: unknown } | undefined)?.detail;
+    throw new ApiError(
+      response.status,
+      typeof detail === "string" ? detail : response.statusText,
+      data,
+    );
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }
@@ -123,4 +129,33 @@ export function updateRecipe(id: string, draft: RecipeDraft): Promise<Recipe> {
 
 export function deleteRecipe(id: string): Promise<void> {
   return request("DELETE", `/recipes/${encodeURIComponent(id)}`);
+}
+
+export interface ImportedRecipe {
+  /** A draft to review. It isn't saved until the cook saves it. */
+  recipe: RecipeDraft;
+  missing: ("ingredients" | "steps")[];
+}
+
+/** Why an import was refused, when the server gave a reason. */
+export interface ImportProblem {
+  code: "duplicate" | "unreachable" | "not_a_recipe";
+  recipe_id: string | null;
+}
+
+export function importRecipe(url: string): Promise<ImportedRecipe> {
+  return request("POST", "/imports", { url });
+}
+
+export interface CookbookImport {
+  imported: number;
+  already_saved: number;
+  failed: { title: string; reason: string }[];
+}
+
+/** Adds the recipes from a Mealie backup (.zip) to the cookbook. */
+export function importMealieBackup(file: File): Promise<CookbookImport> {
+  const form = new FormData();
+  form.append("file", file);
+  return request("POST", "/imports/mealie", form);
 }

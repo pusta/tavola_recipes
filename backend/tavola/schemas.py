@@ -9,6 +9,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    computed_field,
 )
 
 
@@ -61,6 +62,15 @@ class RecipeIn(BaseModel):
     total_minutes: Minutes = None
     ingredients: Annotated[list[Line], Field(max_length=500)] = []
     steps: Annotated[list[Line], Field(max_length=500)] = []
+    # A picture on the web for the server to download and keep as the recipe's photo.
+    # Left out, the photo stays as it is. A download that fails doesn't stop the save.
+    photo_url: OptionalUrl = None
+
+
+class Photo(BaseModel):
+    # Addresses on this server. "card" is a small 4:3 crop for lists; "full" is the whole picture.
+    card: str
+    full: str
 
 
 class RecipeSummary(BaseModel):
@@ -74,6 +84,17 @@ class RecipeSummary(BaseModel):
     total_minutes: int | None
     created_at: datetime
     updated_at: datetime
+    photo_version: Annotated[str | None, Field(exclude=True)] = None
+
+    @computed_field
+    @property
+    def photo(self) -> Photo | None:
+        if not self.photo_version:
+            return None
+        base = f"/api/v1/recipes/{self.id}/photo"
+        return Photo(
+            card=f"{base}/card?v={self.photo_version}", full=f"{base}/full?v={self.photo_version}"
+        )
 
 
 class RecipeOut(RecipeSummary):

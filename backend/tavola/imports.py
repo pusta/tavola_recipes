@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
@@ -10,8 +11,9 @@ from tavola import fetching, mealie
 from tavola.db import get_session, utcnow
 from tavola.fetching import FetchError
 from tavola.importing import ImportedRecipe, NotARecipe, read_recipe
-from tavola.models import Recipe
-from tavola.recipes import apply_draft
+from tavola.models import Recipe, new_id
+from tavola.photos import BadPhoto
+from tavola.recipes import DataDir, apply_draft, set_photo
 from tavola.schemas import OptionalUrl
 from tavola.sources import source_key
 
@@ -82,46 +84,71 @@ class CookbookImport(BaseModel):
     imported: int
     # Recipes left alone because the cookbook already has them.
     already_saved: int
+    # Of those, how many had no photo and were given the one from the backup.
+    photos_added: int
     # Recipes that couldn't be converted.
     failed: list[SkippedRecipe]
 
 
+def _add_photo(data_dir: Path, recipe: Recipe, item: mealie.ForeignRecipe) -> bool:
+    data = item.load_photo()
+    if not data:
+        return False
+    try:
+        set_photo(data_dir, recipe, data)
+    except BadPhoto:
+        return False
+    return True
+
+
 @router.post("/mealie", response_model=CookbookImport)
 def import_mealie_backup(
-    file: UploadFile, db: Annotated[Session, Depends(get_session)]
+    file: UploadFile, db: Annotated[Session, Depends(get_session)], data_dir: DataDir
 ) -> CookbookImport:
-    """Add the recipes from a Mealie backup (.zip) to the cookbook.
+    """Add the recipes from a Mealie backup (.zip) to the cookbook, with their photos.
 
-    Recipes imported from the same backup before, or whose link is already saved, are skipped,
-    so it is safe to upload a backup more than once.
+    Recipes imported from the same backup before, or whose link is already saved, are not
+    added again, so it is safe to upload a backup more than once. One that was imported before
+    and has no photo is given its photo from the backup.
     """
     try:
-        found = list(mealie.read_backup(file.file))
+        found = mealie.read_backup(file.file)
     except mealie.NotABackup:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "This file is not a Mealie backup"
         ) from None
 
-    known_origins = set(db.scalars(select(Recipe.origin).where(Recipe.origin.is_not(None))))
+    imported_before = {
+        recipe.origin: recipe
+        for recipe in db.scalars(select(Recipe).where(Recipe.origin.is_not(None)))
+    }
     # Links saved before this import. Two recipes within the backup may share a link:
     # the cook kept both in Mealie, so both are brought over.
     known_links = set(db.scalars(select(Recipe.source_key).where(Recipe.source_key.is_not(None))))
 
-    result = CookbookImport(imported=0, already_saved=0, failed=[])
+    result = CookbookImport(imported=0, already_saved=0, photos_added=0, failed=[])
     now = utcnow()
     for item in found:
         if item.recipe is None:
             reason = item.problem or "Could not be read"
             result.failed.append(SkippedRecipe(title=item.title, reason=reason))
             continue
-        if item.origin in known_origins or source_key(item.recipe.source_url) in known_links:
+        if saved := imported_before.get(item.origin):
+            result.already_saved += 1
+            if not saved.photo_version and _add_photo(data_dir, saved, item):
+                result.photos_added += 1
+            continue
+        if source_key(item.recipe.source_url) in known_links:
             result.already_saved += 1
             continue
-        known_origins.add(item.origin)
         # Keeps the date the recipe was first added, so the cookbook stays in its familiar order.
-        recipe = Recipe(origin=item.origin, created_at=item.created_at or now, updated_at=now)
+        recipe = Recipe(
+            id=new_id(), origin=item.origin, created_at=item.created_at or now, updated_at=now
+        )
         apply_draft(recipe, item.recipe)
         db.add(recipe)
+        imported_before[item.origin] = recipe
+        _add_photo(data_dir, recipe, item)
         result.imported += 1
     db.commit()
     return result

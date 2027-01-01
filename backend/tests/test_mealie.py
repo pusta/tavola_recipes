@@ -4,6 +4,7 @@ import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
+from photo_helpers import picture
 
 from tavola.mealie import NotABackup, _minutes_from_text, _quantity, read_backup
 
@@ -117,11 +118,20 @@ def database() -> dict:
     }
 
 
-def backup(data: object | None = None, member: str = "database.json") -> io.BytesIO:
+def backup(
+    data: object | None = None, member: str = "database.json", photos: dict | None = None
+) -> io.BytesIO:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr(member, json.dumps(database() if data is None else data))
         archive.writestr("data/.secret", "not-for-import")
+        for recipe_id, photo in (photos or {}).items():
+            archive.writestr(f"data/recipes/{recipe_id}/images/original.webp", photo)
+            # Mealie's own thumbnails and timeline pictures, which are not the recipe's photo.
+            archive.writestr(f"data/recipes/{recipe_id}/images/min-original.webp", b"thumb")
+            archive.writestr(
+                f"data/recipes/{recipe_id}/images/timeline/abc/original.webp", b"timeline"
+            )
     buffer.seek(0)
     return buffer
 
@@ -161,6 +171,7 @@ def test_reads_a_recipe_with_its_sections_times_and_notes():
             {"section": None, "text": "Brown the beef. Drain."},
             {"section": "Finish", "text": "Toss with pasta."},
         ],
+        "photo_url": None,
     }
 
 
@@ -249,7 +260,7 @@ def test_an_oversized_database_is_refused(monkeypatch: pytest.MonkeyPatch):
 def test_upload_adds_the_recipes_to_the_cookbook(client: TestClient):
     response = upload(client, backup())
     assert response.status_code == 200
-    assert response.json() == {"imported": 2, "already_saved": 0, "failed": []}
+    assert response.json() == {"imported": 2, "already_saved": 0, "photos_added": 0, "failed": []}
     page = client.get("/api/v1/recipes").json()
     # Newest first by the date each was added in Mealie, not by when the import ran.
     assert [item["title"] for item in page["items"]] == ["Toast", "Sunday ragù"]
@@ -260,14 +271,24 @@ def test_upload_adds_the_recipes_to_the_cookbook(client: TestClient):
 
 def test_uploading_the_same_backup_twice_adds_nothing(client: TestClient):
     upload(client, backup())
-    assert upload(client, backup()).json() == {"imported": 0, "already_saved": 2, "failed": []}
+    assert upload(client, backup()).json() == {
+        "imported": 0,
+        "already_saved": 2,
+        "photos_added": 0,
+        "failed": [],
+    }
     assert client.get("/api/v1/recipes").json()["total"] == 2
 
 
 def test_recipes_whose_link_is_already_saved_are_skipped(client: TestClient):
     saved = {"title": "My ragù", "source_url": "http://example.com/recipes/ragu?utm_source=x"}
     client.post("/api/v1/recipes", json=saved)
-    assert upload(client, backup()).json() == {"imported": 1, "already_saved": 1, "failed": []}
+    assert upload(client, backup()).json() == {
+        "imported": 1,
+        "already_saved": 1,
+        "photos_added": 0,
+        "failed": [],
+    }
     titles = [item["title"] for item in client.get("/api/v1/recipes").json()["items"]]
     assert sorted(titles) == ["My ragù", "Toast"]
 
@@ -286,7 +307,12 @@ def test_an_imported_recipe_can_be_edited_and_deleted_and_reimported(client: Tes
     # Editing doesn't make the next import see it as new.
     assert upload(client, backup()).json()["imported"] == 0
     client.delete(f"/api/v1/recipes/{toast['id']}")
-    assert upload(client, backup()).json() == {"imported": 1, "already_saved": 1, "failed": []}
+    assert upload(client, backup()).json() == {
+        "imported": 1,
+        "already_saved": 1,
+        "photos_added": 0,
+        "failed": [],
+    }
 
 
 def test_a_file_that_is_not_a_backup_is_rejected(client: TestClient):
@@ -303,3 +329,48 @@ def test_upload_needs_a_session(anonymous: TestClient):
 def test_nothing_but_recipes_is_taken_from_the_backup(client: TestClient):
     upload(client, backup())
     assert [user["username"] for user in client.get("/api/v1/users").json()] == ["rosa"]
+
+
+# Photos
+
+PHOTO = {RAGU_ID: b"ragu-picture"}
+
+
+def test_photos_in_the_backup_are_offered_with_their_recipe():
+    # Photos are read while walking through the backup, not after it has been closed.
+    found = [(item.title, item.load_photo()) for item in read_backup(backup(photos=PHOTO))]
+    assert found == [("Sunday ragù", b"ragu-picture"), ("Toast", None)]
+
+
+def test_an_oversized_photo_is_skipped(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("tavola.mealie.MAX_PHOTO_BYTES", 5)
+    assert [item.load_photo() for item in read_backup(backup(photos=PHOTO))] == [None, None]
+
+
+def test_upload_brings_photos_with_the_recipes(client: TestClient):
+    upload(client, backup(photos={RAGU_ID: picture("WEBP")}))
+    toast, ragu = client.get("/api/v1/recipes").json()["items"]
+    assert toast["photo"] is None
+    assert client.get(ragu["photo"]["card"]).headers["content-type"] == "image/webp"
+
+
+def test_a_second_upload_adds_photos_to_recipes_imported_without_them(client: TestClient):
+    upload(client, backup())
+    assert all(r["photo"] is None for r in client.get("/api/v1/recipes").json()["items"])
+
+    again = upload(client, backup(photos={RAGU_ID: picture("WEBP")}))
+    assert again.json() == {"imported": 0, "already_saved": 2, "photos_added": 1, "failed": []}
+    _, ragu = client.get("/api/v1/recipes").json()["items"]
+    first_photo = ragu["photo"]
+    assert client.get(first_photo["full"]).status_code == 200
+
+    # A photo already in place is the cook's to keep: a third upload doesn't touch it.
+    third = upload(client, backup(photos={RAGU_ID: picture("WEBP", color="blue")}))
+    assert third.json()["photos_added"] == 0
+    assert client.get("/api/v1/recipes").json()["items"][1]["photo"] == first_photo
+
+
+def test_a_broken_photo_does_not_stop_the_recipe_importing(client: TestClient):
+    response = upload(client, backup(photos={RAGU_ID: b"not a picture"}))
+    assert response.json()["imported"] == 2
+    assert all(r["photo"] is None for r in client.get("/api/v1/recipes").json()["items"])

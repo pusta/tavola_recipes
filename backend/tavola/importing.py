@@ -121,6 +121,13 @@ def _source_url(scraper, page_url: str) -> str:
     return page_url
 
 
+def _photo_url(scraper) -> str | None:
+    url = _clean(_ask(scraper.image))
+    if url and url.startswith(("http://", "https://")) and len(url) <= 2000:
+        return url
+    return None
+
+
 def read_recipe(html: str, page_url: str) -> ImportedRecipe:
     try:
         scraper = scrape_html(html, org_url=page_url, supported_only=False)
@@ -147,6 +154,7 @@ def read_recipe(html: str, page_url: str) -> ImportedRecipe:
             total_minutes=_minutes(_ask(scraper.total_time)),
             ingredients=ingredients,
             steps=steps,
+            photo_url=_photo_url(scraper),
         )
     except ValidationError as error:
         raise NotARecipe(str(error)) from error

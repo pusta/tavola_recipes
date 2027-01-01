@@ -91,6 +91,8 @@ export interface RecipeSummary {
   source_url: string | null;
   author: string | null;
   total_minutes: number | null;
+  /** Addresses on this server: a 4:3 crop for cards and the whole picture. */
+  photo: { card: string; full: string } | null;
   created_at: string;
   updated_at: string;
 }
@@ -104,7 +106,10 @@ export interface Recipe extends RecipeSummary {
   steps: Line[];
 }
 
-export type RecipeDraft = Omit<Recipe, "id" | "created_at" | "updated_at">;
+export type RecipeDraft = Omit<Recipe, "id" | "created_at" | "updated_at" | "photo"> & {
+  /** A picture on the web for the server to download and keep as the recipe's photo. */
+  photo_url?: string | null;
+};
 
 export interface RecipePage {
   items: RecipeSummary[];
@@ -125,6 +130,16 @@ export function createRecipe(draft: RecipeDraft): Promise<Recipe> {
 
 export function updateRecipe(id: string, draft: RecipeDraft): Promise<Recipe> {
   return request("PUT", `/recipes/${encodeURIComponent(id)}`, draft);
+}
+
+export function uploadPhoto(id: string, file: File): Promise<Recipe> {
+  const form = new FormData();
+  form.append("file", file);
+  return request("PUT", `/recipes/${encodeURIComponent(id)}/photo`, form);
+}
+
+export function removePhoto(id: string): Promise<Recipe> {
+  return request("DELETE", `/recipes/${encodeURIComponent(id)}/photo`);
 }
 
 export function deleteRecipe(id: string): Promise<void> {
@@ -150,6 +165,7 @@ export function importRecipe(url: string): Promise<ImportedRecipe> {
 export interface CookbookImport {
   imported: number;
   already_saved: number;
+  photos_added: number;
   failed: { title: string; reason: string }[];
 }
 

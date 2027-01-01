@@ -430,3 +430,66 @@ p {
   padding-top: 24px;
   border-top: 1px solid var(--tv-selected);
 }
+
+/* Photos */
+
+.recipe-card {
+  overflow: hidden;
+}
+
+/* Runs to the card's edges, cropped to 4:3. */
+.recipe-card-photo {
+  display: block;
+  width: calc(100% + 32px);
+  max-width: none;
+  margin: -16px -16px 8px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--tv-selected);
+}
+
+/* One standard 4:3 frame, the same shape as the cards, whatever shape the picture is.
+   Tall or wide pictures are cropped around their middle; the link opens the whole picture. */
+.recipe-photo-link {
+  display: block;
+  border-radius: var(--tv-radius);
+}
+
+.recipe-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--tv-radius);
+  background: var(--tv-selected);
+}
+
+.photo-preview {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--tv-radius);
+  background: var(--tv-selected);
+}
+
+.photo-actions {
+  grid-column: 1 / -1;
+}
+
+label.quiet-button:focus-within {
+  outline: 3px solid var(--tv-heading);
+  outline-offset: 3px;
+}
+
+/* Kept for keyboards and screen readers, but not drawn. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

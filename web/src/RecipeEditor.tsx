@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import {
@@ -7,7 +7,9 @@ import {
   getRecipe,
   type ImportedRecipe,
   type RecipeDraft,
+  removePhoto,
   updateRecipe,
+  uploadPhoto,
 } from "./api";
 import { Field, TextArea } from "./Field";
 import { Icon } from "./Icon";
@@ -32,9 +34,25 @@ export function RecipeEditor() {
     const missing = loaded.error instanceof ApiError && [404, 422].includes(loaded.error.status);
     return missing ? <NotFound /> : <Notice>{explain(loaded.error)}</Notice>;
   }
-  if (id) return <RecipeForm key={id} id={id} heading={heading} initial={loaded.data} />;
+  if (id && loaded.data) {
+    return (
+      <RecipeForm
+        key={id}
+        id={id}
+        heading={heading}
+        initial={loaded.data}
+        photo={loaded.data.photo?.card}
+      />
+    );
+  }
   return (
-    <RecipeForm heading={heading} initial={imported?.recipe ?? null} review={reviewNote(imported)} />
+    <RecipeForm
+      heading={heading}
+      initial={imported?.recipe ?? null}
+      // Shown straight from the original site until the recipe is saved and a copy is kept.
+      photo={imported?.recipe.photo_url ?? undefined}
+      review={reviewNote(imported)}
+    />
   );
 }
 
@@ -69,6 +87,9 @@ function toForm(recipe: RecipeDraft | null) {
 
 type Form = ReturnType<typeof toForm>;
 
+// The photo is either left as it came, replaced by a file from this device, or absent.
+type PhotoChoice = { kind: "asis" } | { kind: "file"; file: File; preview: string } | { kind: "none" };
+
 function toDraft(form: Form): RecipeDraft {
   const text = (value: string) => value.trim() || null;
   // Blank means unknown, which is kept blank rather than saved as zero.
@@ -95,11 +116,25 @@ interface RecipeFormProps {
   id?: string;
   /** Shown above an imported draft. */
   review?: string;
+  /** Where to show the photo the recipe starts with, if it has one. */
+  photo?: string;
 }
 
-function RecipeForm({ heading, initial, id, review }: RecipeFormProps) {
+function RecipeForm({ heading, initial, id, review, photo }: RecipeFormProps) {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => toForm(initial));
+  const [choice, setChoice] = useState<PhotoChoice>({ kind: photo ? "asis" : "none" });
+  const preview = choice.kind === "file" ? choice.preview : choice.kind === "asis" ? photo : null;
+
+  // Release the in-memory copy of a chosen file once it is no longer shown.
+  useEffect(() => {
+    if (choice.kind !== "file") return;
+    return () => URL.revokeObjectURL(choice.preview);
+  }, [choice]);
+
+  function choosePhoto(file: File | undefined) {
+    if (file) setChoice({ kind: "file", file, preview: URL.createObjectURL(file) });
+  }
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -115,8 +150,18 @@ function RecipeForm({ heading, initial, id, review }: RecipeFormProps) {
     setProblem(null);
     try {
       const draft = toDraft(form);
+      // An imported draft's photo is fetched by the server as part of saving.
+      if (!id && choice.kind === "asis") draft.photo_url = initial?.photo_url ?? null;
       const saved = id ? await updateRecipe(id, draft) : await createRecipe(draft);
-      navigate(`/recipes/${saved.id}`, { replace: true, state: { saved: true } });
+      // The recipe is saved by now, so a photo problem is reported on its page, not here.
+      let photoFailed = false;
+      try {
+        if (choice.kind === "file") await uploadPhoto(saved.id, choice.file);
+        else if (choice.kind === "none" && saved.photo) await removePhoto(saved.id);
+      } catch {
+        photoFailed = choice.kind === "file";
+      }
+      navigate(`/recipes/${saved.id}`, { replace: true, state: { saved: true, photoFailed } });
     } catch (error) {
       setProblem(
         explain(error, {
@@ -147,6 +192,33 @@ function RecipeForm({ heading, initial, id, review }: RecipeFormProps) {
         rows={3}
         {...bind("description")}
       />
+
+      <fieldset className="field-row">
+        <legend>Photo</legend>
+        {preview && (
+          <img className="photo-preview" src={preview} alt="" referrerPolicy="no-referrer" />
+        )}
+        <div className="actions photo-actions">
+          <label className="quiet-button">
+            {preview ? "Choose another photo" : "Choose a photo"}
+            <input
+              className="visually-hidden"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(event) => {
+                choosePhoto(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {preview && (
+            <button className="quiet-button" type="button" onClick={() => setChoice({ kind: "none" })}>
+              <Icon name="trash" />
+              Remove photo
+            </button>
+          )}
+        </div>
+      </fieldset>
 
       <fieldset className="field-row">
         <legend>Yield and time</legend>

@@ -37,6 +37,10 @@ class Recipe(Base):
     cook_minutes: Mapped[int | None]
     total_minutes: Mapped[int | None]
 
+    # Set while the recipe has a photo, and changed whenever the photo does, so that devices
+    # holding the old picture fetch the new one.
+    photo_version: Mapped[str | None] = mapped_column(String(16))
+
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 

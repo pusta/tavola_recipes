@@ -44,8 +44,8 @@ export function MealieImportScreen() {
         here. Recipes already in your cookbook are skipped, so it’s safe to import a backup twice.
       </p>
       <p>
-        Titles, descriptions, notes, sources, yields, times, ingredients and steps come across.
-        Photos, tags, categories and ratings are not imported yet.
+        Titles, descriptions, notes, sources, yields, times, ingredients, steps and photos come
+        across. Tags, categories and ratings are not imported yet.
       </p>
 
       <div className="field">
@@ -86,6 +86,7 @@ function Result({ result }: { result: CookbookImport }) {
       {result.already_saved > 0 && (
         <p>{count(result.already_saved)} already in your cookbook, left as they were.</p>
       )}
+      {result.photos_added > 0 && <p>Added photos to {count(result.photos_added)} of those.</p>}
       {result.failed.length > 0 && (
         <section className="stack-tight">
           <Notice>We couldn’t read {count(result.failed.length)}. Enter these by hand:</Notice>

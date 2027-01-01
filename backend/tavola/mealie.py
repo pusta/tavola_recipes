@@ -1,14 +1,14 @@
 """Reads the recipes out of a Mealie backup (the .zip made under Settings > Backups).
 
-Covers the recipe itself: title, description, source, yield, times, ingredients, steps and
-recipe notes. Tags, categories, photos, ratings and meal plans are not read yet.
+Covers the recipe itself: title, description, source, yield, times, ingredients, steps, recipe
+notes and the recipe's photo. Tags, categories, ratings and meal plans are not read yet.
 """
 
 import json
 import re
 import zipfile
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from fractions import Fraction
@@ -21,6 +21,9 @@ from tavola.schemas import Line, RecipeIn
 DATABASE_FILE = "database.json"
 # Far above any real cookbook's database, and a bound on what a crafted zip can make us read.
 MAX_DATABASE_BYTES = 500 * 1024 * 1024
+MAX_PHOTO_BYTES = 20 * 1024 * 1024
+# Where Mealie keeps each recipe's own photo, as opposed to its thumbnails and timeline pictures.
+_PHOTO_MEMBER = re.compile(r"data/recipes/([^/]+)/images/original\.\w+")
 
 
 class NotABackup(Exception):
@@ -36,6 +39,9 @@ class ForeignRecipe:
     recipe: RecipeIn | None
     created_at: datetime | None = None
     problem: str | None = None
+    # Reads the recipe's photo out of the backup, or returns None if it has none.
+    # Only usable while the backup is still being read.
+    load_photo: Callable[[], bytes | None] = lambda: None
 
 
 def _text(value: object) -> str | None:
@@ -200,15 +206,14 @@ def _by_id(database: dict, table: str) -> dict[object, dict]:
     return {row.get("id"): row for row in database.get(table) or [] if isinstance(row, dict)}
 
 
-def _load_database(file: BinaryIO) -> dict:
+def _load_database(archive: zipfile.ZipFile) -> dict:
     try:
-        with zipfile.ZipFile(file) as archive:
-            info = archive.getinfo(DATABASE_FILE)
-            if info.file_size > MAX_DATABASE_BYTES:
-                raise NotABackup("The backup's database is too large")
-            # Read in place: nothing from the archive is written to disk.
-            with archive.open(info) as member:
-                database = json.loads(member.read(MAX_DATABASE_BYTES + 1))
+        info = archive.getinfo(DATABASE_FILE)
+        if info.file_size > MAX_DATABASE_BYTES:
+            raise NotABackup("The backup's database is too large")
+        # Read in place: nothing from the archive is written to disk.
+        with archive.open(info) as member:
+            database = json.loads(member.read(MAX_DATABASE_BYTES + 1))
     except (zipfile.BadZipFile, KeyError, ValueError, OSError, EOFError) as error:
         raise NotABackup("Not a Mealie backup") from error
     if not isinstance(database, dict) or not isinstance(database.get("recipes"), list):
@@ -216,36 +221,79 @@ def _load_database(file: BinaryIO) -> dict:
     return database
 
 
-def read_backup(file: BinaryIO) -> Iterator[ForeignRecipe]:
-    database = _load_database(file)
-    units = _by_id(database, "ingredient_units")
-    foods = _by_id(database, "ingredient_foods")
-    ingredients = _by_recipe(database, "recipes_ingredients")
-    steps = _by_recipe(database, "recipe_instructions")
-    notes = _by_recipe(database, "notes")
+def _photo_loaders(archive: zipfile.ZipFile) -> dict[str, Callable[[], bytes | None]]:
+    def loader(info: zipfile.ZipInfo) -> Callable[[], bytes | None]:
+        def load() -> bytes | None:
+            if info.file_size > MAX_PHOTO_BYTES:
+                return None
+            try:
+                with archive.open(info) as member:
+                    return member.read(MAX_PHOTO_BYTES + 1)
+            except (zipfile.BadZipFile, OSError, EOFError, ValueError):
+                return None
 
-    for row in database["recipes"]:
-        if not isinstance(row, dict) or not row.get("id"):
-            continue
-        recipe_id = row["id"]
-        origin = f"mealie:{recipe_id}"[:100]
-        title = _one_line(row.get("name")) or "Untitled recipe"
-        recipe_yield, servings = _yield(row)
-        try:
-            recipe = RecipeIn(
-                title=title[:200],
-                description=_description(row, notes[recipe_id]),
-                source_url=_source_url(row),
-                recipe_yield=recipe_yield,
-                servings=servings,
-                prep_minutes=_minutes(row, "prep_time"),
-                cook_minutes=_minutes(row, "perform_time"),
-                total_minutes=_minutes(row, "total_time"),
-                ingredients=_lines(ingredients[recipe_id], lambda r: _ingredient(r, units, foods)),
-                steps=_lines(steps[recipe_id], lambda r: _one_line(r.get("text"))),
+        return load
+
+    loaders = {}
+    for info in archive.infolist():
+        if match := _PHOTO_MEMBER.fullmatch(info.filename):
+            loaders[match.group(1)] = loader(info)
+    return loaders
+
+
+def read_backup(file: BinaryIO) -> Iterator[ForeignRecipe]:
+    """Checks that the file is a backup, then returns its recipes one at a time."""
+    try:
+        archive = zipfile.ZipFile(file)
+    except (zipfile.BadZipFile, OSError, ValueError) as error:
+        raise NotABackup("Not a Mealie backup") from error
+    try:
+        database = _load_database(archive)
+    except NotABackup:
+        archive.close()
+        raise
+    return _recipes(archive, database)
+
+
+def _recipes(archive: zipfile.ZipFile, database: dict) -> Iterator[ForeignRecipe]:
+    with archive:
+        units = _by_id(database, "ingredient_units")
+        foods = _by_id(database, "ingredient_foods")
+        ingredients = _by_recipe(database, "recipes_ingredients")
+        steps = _by_recipe(database, "recipe_instructions")
+        notes = _by_recipe(database, "notes")
+        photos = _photo_loaders(archive)
+
+        for row in database["recipes"]:
+            if not isinstance(row, dict) or not row.get("id"):
+                continue
+            recipe_id = row["id"]
+            origin = f"mealie:{recipe_id}"[:100]
+            title = _one_line(row.get("name")) or "Untitled recipe"
+            recipe_yield, servings = _yield(row)
+            try:
+                recipe = RecipeIn(
+                    title=title[:200],
+                    description=_description(row, notes[recipe_id]),
+                    source_url=_source_url(row),
+                    recipe_yield=recipe_yield,
+                    servings=servings,
+                    prep_minutes=_minutes(row, "prep_time"),
+                    cook_minutes=_minutes(row, "perform_time"),
+                    total_minutes=_minutes(row, "total_time"),
+                    ingredients=_lines(
+                        ingredients[recipe_id], lambda r: _ingredient(r, units, foods)
+                    ),
+                    steps=_lines(steps[recipe_id], lambda r: _one_line(r.get("text"))),
+                )
+            except ValidationError as error:
+                problem = error.errors()[0]["msg"]
+                yield ForeignRecipe(origin=origin, title=title, recipe=None, problem=problem)
+                continue
+            yield ForeignRecipe(
+                origin=origin,
+                title=title,
+                recipe=recipe,
+                created_at=_created_at(row),
+                load_photo=photos.get(str(recipe_id), lambda: None),
             )
-        except ValidationError as error:
-            problem = error.errors()[0]["msg"]
-            yield ForeignRecipe(origin=origin, title=title, recipe=None, problem=problem)
-            continue
-        yield ForeignRecipe(origin=origin, title=title, recipe=recipe, created_at=_created_at(row))

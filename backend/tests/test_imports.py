@@ -46,6 +46,7 @@ def test_reads_a_recipe_from_structured_data():
             {"section": "For the sauce", "text": "Add the tomatoes and simmer for 3 hours."},
             {"section": None, "text": "Toss with tagliatelle."},
         ],
+        "photo_url": "https://www.example.com/images/ragu.jpg",
     }
 
 

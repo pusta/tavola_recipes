@@ -36,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.engine = engine
+    app.state.data_dir = settings.data_dir
     app.state.sign_in_limiter = AttemptLimiter()
     app.include_router(api_v1, prefix="/api/v1")
 

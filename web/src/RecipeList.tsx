@@ -75,6 +75,7 @@ function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
   const credit = recipe.author ?? (recipe.source_url ? siteName(recipe.source_url) : null);
   return (
     <Link className="recipe-card" to={`/recipes/${recipe.id}`}>
+      {recipe.photo && <img className="recipe-card-photo" src={recipe.photo.card} alt="" loading="lazy" />}
       <h2>{recipe.title}</h2>
       {recipe.description && <p className="recipe-card-note">{recipe.description}</p>}
       {(credit || recipe.total_minutes != null) && (

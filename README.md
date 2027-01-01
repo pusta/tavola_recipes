@@ -5,9 +5,9 @@ Everything worth bringing to the table.
 Tavola is a self-hosted cookbook for recipes you write, find and make your own. One Docker
 container stores the recipes and serves the web app to every device on your network.
 
-The project is built in phases. So far you can sign in, browse the cookbook, import a recipe from a
-link, and write, edit and delete recipes. Recipe photos, search, tags and an installable app come
-next.
+The project is built in phases. So far you can sign in, browse the cookbook, import recipes from a
+link or a Mealie backup, keep a photo with each recipe, and write, edit and delete recipes. Search,
+tags and an installable app come next.
 
 ## Run it
 
@@ -15,7 +15,7 @@ next.
 docker compose up -d
 ```
 
-Then open <http://localhost:8080>. Recipes are stored in `tavola.db` in the `tavola-data` volume,
+Then open <http://localhost:8080>. Recipes are stored in `tavola.db` and photos in `photos/`, both in the `tavola-data` volume,
 mounted at `/data` in the container. The database is created on first start and upgraded
 automatically when you update the image. If you mount a host folder at `/data` instead, make it
 writable by user ID 1000.
@@ -49,14 +49,25 @@ strict bot protection will refuse it; those recipes have to be entered by hand. 
 outbound internet access for imports, and it refuses links that point at private or local
 addresses.
 
+## Photos
+
+Each recipe can have one photo. Importing from a link downloads the page's photo when you save, so
+it stays in your cookbook even if the original site changes. You can also choose a photo from your
+device in the editor (JPEG, PNG, WebP or GIF, up to 20 MB).
+
+Photos live in `/data/photos`, beside the database. Tavola keeps the file as it arrived, a version
+sized for screens, and a small 4:3 crop for the cookbook's cards. The recipe page shows the photo
+in the same 4:3 frame, cropped around its middle; select it to open the whole picture. Back up the whole `/data` volume
+to keep recipes and photos together.
+
 ## Importing from another app
 
 Tavola can bring over a whole cookbook from [Mealie](https://mealie.io). In Mealie, create and
 download a backup under Settings, Backups, then upload the `.zip` from "Import from link", "Import a
-Mealie backup". Titles, descriptions, recipe notes, sources, yields, times, ingredients and steps
-are imported, and each recipe keeps the date it was added. Photos, tags, categories and ratings are
+Mealie backup". Titles, descriptions, recipe notes, sources, yields, times, ingredients, steps and
+photos are imported, and each recipe keeps the date it was added. Tags, categories and ratings are
 not imported yet. Recipes already in the cookbook are skipped, so a backup can be imported again
-later without creating copies. Only recipes are read from the backup; its users and settings are
+later without creating copies; a recipe imported earlier without its photo is given it. Only recipes are read from the backup; its users and settings are
 ignored.
 
 ## Layout

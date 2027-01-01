@@ -11,7 +11,7 @@ import { useLoad, useTitle } from "./useLoad";
 export function RecipePage() {
   const { id = "" } = useParams();
   const loaded = useLoad(() => getRecipe(id), [id]);
-  const justSaved = useLocation().state?.saved === true;
+  const state = useLocation().state as { saved?: boolean; photoFailed?: boolean } | null;
   useTitle(loaded.status === "ready" ? loaded.data.title : undefined);
 
   if (loaded.status === "loading") return null;
@@ -20,10 +20,23 @@ export function RecipePage() {
     const missing = loaded.error instanceof ApiError && [404, 422].includes(loaded.error.status);
     return missing ? <NotFound /> : <Notice>{explain(loaded.error)}</Notice>;
   }
-  return <RecipeView recipe={loaded.data} justSaved={justSaved} />;
+  return (
+    <RecipeView
+      recipe={loaded.data}
+      justSaved={state?.saved === true}
+      photoFailed={state?.photoFailed === true}
+    />
+  );
 }
 
-function RecipeView({ recipe, justSaved }: { recipe: Recipe; justSaved: boolean }) {
+interface RecipeViewProps {
+  recipe: Recipe;
+  justSaved: boolean;
+  /** The recipe was saved, but the photo chosen with it was not. */
+  photoFailed: boolean;
+}
+
+function RecipeView({ recipe, justSaved, photoFailed }: RecipeViewProps) {
   const facts: [string, string][] = [];
   if (recipe.recipe_yield) facts.push(["Yield", recipe.recipe_yield]);
   else if (recipe.servings != null) facts.push(["Serves", String(recipe.servings)]);
@@ -38,6 +51,12 @@ function RecipeView({ recipe, justSaved }: { recipe: Recipe; justSaved: boolean 
           <Icon name="check" />
           Saved to My recipes.
         </p>
+      )}
+      {photoFailed && (
+        <Notice>
+          We couldn’t use that photo. Edit the recipe and choose a JPEG, PNG, WebP or GIF under 20
+          MB.
+        </Notice>
       )}
 
       <header className="stack-tight">
@@ -54,6 +73,18 @@ function RecipeView({ recipe, justSaved }: { recipe: Recipe; justSaved: boolean 
           </p>
         )}
       </header>
+
+      {recipe.photo && (
+        <a
+          className="recipe-photo-link"
+          href={recipe.photo.full}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open the whole photo of ${recipe.title}`}
+        >
+          <img className="recipe-photo" src={recipe.photo.full} alt={recipe.title} />
+        </a>
+      )}
 
       {recipe.description && <p className="recipe-note">{recipe.description}</p>}
 

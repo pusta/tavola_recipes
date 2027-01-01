@@ -10,6 +10,7 @@ from tavola import __version__
 from tavola.api import router as api_v1
 from tavola.config import Settings, get_settings
 from tavola.db import create_db_engine, migrate
+from tavola.security import AttemptLimiter
 
 # index.html names the hashed asset files, so browsers must always revalidate it.
 _NO_CACHE = {"Cache-Control": "no-cache"}
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.engine = engine
+    app.state.sign_in_limiter = AttemptLimiter()
     app.include_router(api_v1, prefix="/api/v1")
 
     if settings.static_dir is not None:

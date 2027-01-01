@@ -6,9 +6,9 @@ Tavola is a self-hosted cookbook for recipes you write, find and make your own. 
 container stores the recipes and serves the web app to every device on your network.
 
 The project is built in phases. So far it contains the foundation (branded web shell, container
-image, automated builds) and the recipe store: a database and an API to create, read, update and
-delete recipes. The web screens for recipes, logins and importing from a link come next. Until
-logins arrive the API is open to anyone who can reach the server, so keep it on your home network.
+image, automated builds), the recipe store (a database and an API to create, read, update and
+delete recipes) and household accounts. The web screens for recipes and importing from a link come
+next.
 
 ## Run it
 
@@ -24,6 +24,19 @@ writable by user ID 1000.
 Images are published to `ghcr.io/pusta/tavola_recipes`. `latest` follows the `main` branch, and
 version tags such as `v1.2.3` publish `1.2.3` and `1.2`. To build from source instead, run
 `docker compose up -d --build`.
+
+## Accounts
+
+The first time you open Tavola it asks you to create an account. That account is the admin, so set
+it up before making the server reachable by anyone else. Everyone in the household gets their own
+login and shares the one cookbook.
+
+There is no screen for managing members yet. Until there is, an admin can add people, remove them
+and reset passwords from the interactive API page at `/api/docs` (sign in to the web app first,
+in the same browser).
+
+Sessions end after 30 days without use. Ten wrong passwords for one username lock sign-in for that
+username for 15 minutes.
 
 ## Layout
 
@@ -68,6 +81,7 @@ npm run dev
 | --- | --- | --- |
 | `TAVOLA_DATA_DIR` | `/data` | Where the database and archived images are stored. Defaults to `./data` outside the image. |
 | `TAVOLA_STATIC_DIR` | `/app/static` | The built web app to serve. Leave unset to run the API alone. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy, if you use one for HTTPS. Tavola then knows the connection is secure and restricts the login cookie to HTTPS. |
 
 ## License
 

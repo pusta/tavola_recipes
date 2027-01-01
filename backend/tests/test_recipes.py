@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pytest
+from conftest import ADMIN
 from fastapi.testclient import TestClient
 
 from tavola.config import Settings
@@ -144,8 +145,10 @@ def test_list_rejects_out_of_range_paging(client: TestClient, params: dict):
     assert client.get("/api/v1/recipes", params=params).status_code == 422
 
 
-def test_recipes_survive_a_restart(settings: Settings):
+def test_recipes_and_sessions_survive_a_restart(settings: Settings):
     with TestClient(create_app(settings)) as first:
+        first.post("/api/v1/setup", json=ADMIN)
         created = create(first)
-    with TestClient(create_app(settings)) as second:
+        cookies = dict(first.cookies)
+    with TestClient(create_app(settings), cookies=cookies) as second:
         assert second.get(f"/api/v1/recipes/{created['id']}").json() == created

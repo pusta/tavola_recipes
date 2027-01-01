@@ -88,3 +88,61 @@ class RecipeOut(RecipeSummary):
 class RecipePage(BaseModel):
     items: list[RecipeSummary]
     total: int
+
+
+# Long enough to resist guessing, capped so hashing a huge value can't tie up the server.
+Password = Annotated[str, StringConstraints(min_length=8, max_length=200)]
+Username = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        min_length=1,
+        max_length=50,
+        pattern=r"^[A-Za-z0-9._-]+$",
+    ),
+]
+
+
+class UserIn(BaseModel):
+    username: Username
+    display_name: OptionalName = None
+    password: Password
+
+
+class NewUser(UserIn):
+    is_admin: bool = False
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    username: str
+    display_name: str
+    is_admin: bool
+
+
+class SetupStatus(BaseModel):
+    # True until the first account exists.
+    required: bool
+
+
+class Credentials(BaseModel):
+    username: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=50)]
+    password: Annotated[str, StringConstraints(max_length=200)]
+
+
+class SessionOut(BaseModel):
+    user: UserOut
+
+
+class NewSession(SessionOut):
+    # For apps, which send it as "Authorization: Bearer <token>". Browsers use the cookie instead.
+    token: str
+
+
+class PasswordChange(BaseModel):
+    new_password: Password
+    # Required when changing your own password.
+    current_password: Annotated[str | None, StringConstraints(max_length=200)] = None

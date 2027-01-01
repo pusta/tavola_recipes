@@ -1,45 +1,66 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { getHealth } from "./api";
-import { Icon } from "./Icon";
+import { getCurrentUser, isSetupRequired, signOut, type User } from "./api";
+import { Notice, UNREACHABLE } from "./Notice";
+import { SetupScreen } from "./SetupScreen";
+import { SignInScreen } from "./SignInScreen";
+import { Welcome } from "./Welcome";
 
-type Connection =
-  | { state: "checking" }
-  | { state: "connected"; version: string }
-  | { state: "failed" };
+type Stage =
+  | { name: "loading" }
+  | { name: "unreachable" }
+  | { name: "setup" }
+  | { name: "signed-out" }
+  | { name: "signed-in"; user: User };
 
 export function App() {
-  const [connection, setConnection] = useState<Connection>({ state: "checking" });
+  const [stage, setStage] = useState<Stage>({ name: "loading" });
 
-  useEffect(() => {
-    const controller = new AbortController();
-    getHealth(controller.signal)
-      .then((health) => setConnection({ state: "connected", version: health.version }))
-      .catch(() => {
-        if (!controller.signal.aborted) setConnection({ state: "failed" });
-      });
-    return () => controller.abort();
+  const load = useCallback(async () => {
+    try {
+      const user = await getCurrentUser();
+      if (user) setStage({ name: "signed-in", user });
+      else if (await isSetupRequired()) setStage({ name: "setup" });
+      else setStage({ name: "signed-out" });
+    } catch {
+      setStage({ name: "unreachable" });
+    }
   }, []);
 
-  return (
-    <main className="welcome">
-      <img className="day" src="/brand/logo.svg" width="220" alt="Tavola" />
-      <img className="night" src="/brand/logo-reverse.svg" width="220" alt="Tavola" />
-      <p className="tagline">Everything worth bringing to the table.</p>
-      <p className="status" role="status">
-        {connection.state === "connected" && (
-          <>
-            <Icon name="check" />
-            Your cookbook is ready. Version {connection.version}
-          </>
-        )}
-        {connection.state === "failed" && (
-          <>
-            <Icon name="close" />
-            We couldn’t reach your cookbook. Check that the server is running.
-          </>
-        )}
-      </p>
-    </main>
-  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const signedIn = (user: User) => setStage({ name: "signed-in", user });
+
+  switch (stage.name) {
+    case "loading":
+      return <Welcome />;
+    case "unreachable":
+      return (
+        <Welcome>
+          <Notice>{UNREACHABLE}</Notice>
+          <button className="tv-button" type="button" onClick={() => void load()}>
+            Try again
+          </button>
+        </Welcome>
+      );
+    case "setup":
+      return <SetupScreen onDone={signedIn} onAlreadySetUp={() => void load()} />;
+    case "signed-out":
+      return <SignInScreen onDone={signedIn} />;
+    case "signed-in":
+      return (
+        <Welcome>
+          <p className="muted">Signed in as {stage.user.display_name}</p>
+          <button
+            className="quiet-button"
+            type="button"
+            onClick={() => void signOut().finally(load)}
+          >
+            Sign out
+          </button>
+        </Welcome>
+      );
+  }
 }

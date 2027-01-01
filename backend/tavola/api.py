@@ -1,11 +1,19 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from tavola import __version__
+from tavola import __version__, auth
 from tavola.recipes import router as recipes
 
 router = APIRouter()
-router.include_router(recipes)
+
+# Open to everyone: what's needed to check the server, set it up and sign in.
+router.include_router(auth.public)
+
+# Everything else needs a signed-in household member.
+_signed_in = APIRouter(dependencies=[Depends(auth.current_user)])
+_signed_in.include_router(auth.private)
+_signed_in.include_router(recipes)
+router.include_router(_signed_in)
 
 
 class Health(BaseModel):

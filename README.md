@@ -129,7 +129,7 @@ npm test
 | `TAVOLA_STATIC_DIR` | `/app/static` | The built web app to serve. Leave unset to run the API alone. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy, if you use one for HTTPS. Tavola then knows the connection is secure and restricts the login cookie to HTTPS. |
 
-### Releasing
+## Release
 
 Each milestone sets its version in `backend/pyproject.toml`, `web/package.json` and
 `web/package-lock.json`, and adds a section at the top of `CHANGELOG.md`; a test fails if they

@@ -76,7 +76,8 @@ html:not([data-theme="dark"]) .night {
   font-weight: 600;
 }
 
-.field input {
+.field input,
+.field textarea {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--tv-heading);
@@ -87,6 +88,8 @@ html:not([data-theme="dark"]) .night {
 }
 
 .field input:focus-visible,
+.field textarea:focus-visible,
+a:focus-visible,
 .quiet-button:focus-visible {
   outline: 3px solid var(--tv-heading);
   outline-offset: 3px;
@@ -120,6 +123,10 @@ html:not([data-theme="dark"]) .night {
 
 /* A secondary action: present, but quieter than the one primary button. */
 .quiet-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
   padding: 10px 16px;
   border: 1px solid var(--tv-heading);
@@ -128,4 +135,281 @@ html:not([data-theme="dark"]) .night {
   color: var(--tv-heading);
   font: 600 1rem/1.5 var(--tv-body);
   cursor: pointer;
+}
+
+/* Buttons that are links keep the button look. */
+a.tv-button,
+a.quiet-button {
+  text-decoration: none;
+}
+
+a {
+  color: var(--tv-action);
+  text-decoration: underline;
+  border-radius: 4px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: var(--tv-heading);
+  font-family: var(--tv-display);
+  font-weight: 700;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 2.375rem;
+}
+
+h2 {
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+}
+
+h3 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+p {
+  margin: 0;
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+}
+
+.masthead-logo {
+  display: flex;
+  margin-right: auto;
+  /* Clear space of a quarter of the logo height on every side. */
+  padding: 8px;
+}
+
+.masthead-user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 8px 16px 48px;
+}
+
+.stack,
+.recipe,
+.recipe-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.meta .tv-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Collection */
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 16px;
+  border-radius: var(--tv-radius);
+  background: var(--tv-surface);
+  color: var(--tv-text);
+  text-decoration: none;
+}
+
+.recipe-card h2 {
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  overflow-wrap: anywhere;
+}
+
+.recipe-card-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.recipe-card .meta {
+  margin-top: auto;
+}
+
+/* Recipe */
+
+.recipe,
+.recipe-form {
+  /* Instructions stay in one column, about 65 characters of step text wide. */
+  max-width: 41rem;
+  margin: 0 auto;
+}
+
+.recipe h1 {
+  overflow-wrap: anywhere;
+}
+
+.recipe-note {
+  white-space: pre-line;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--tv-radius);
+  background: var(--tv-surface);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dt {
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.ingredients,
+.steps {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.ingredients {
+  font-variant-numeric: tabular-nums;
+}
+
+.ingredients li + li {
+  margin-top: 4px;
+}
+
+.steps {
+  font-size: 1.25rem;
+  line-height: 2rem;
+}
+
+.steps li + li {
+  margin-top: 16px;
+}
+
+.steps li::marker {
+  color: var(--tv-heading);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe > .actions {
+  padding-top: 24px;
+  border-top: 1px solid var(--tv-selected);
+}
+
+.dialog {
+  width: calc(100% - 32px);
+  max-width: 26rem;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--tv-radius);
+  background: var(--tv-surface);
+  color: var(--tv-text);
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialog::backdrop {
+  background: rgb(36 41 32 / 60%);
+}
+
+/* Recipe form */
+
+.field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-row legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--tv-heading);
+  font: 700 1.125rem/1.5rem var(--tv-display);
+}
+
+.field-row .field:has(.hint),
+.field-row .field:has(input[type="url"]) {
+  grid-column: 1 / -1;
 }

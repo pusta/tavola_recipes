@@ -21,6 +21,13 @@ export class ApiError extends Error {
   }
 }
 
+let onSessionEnded: () => void = () => {};
+
+/** Called when the server stops recognizing the session, so the app can ask to sign in again. */
+export function setSessionEndedHandler(handler: () => void) {
+  onSessionEnded = handler;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   // The session travels in a cookie the browser attaches by itself.
   const response = await fetch(`/api/v1${path}`, {
@@ -28,6 +35,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (response.status === 401 && path !== "/session") onSessionEnded();
   if (!response.ok) {
     const detail = await response
       .json()
@@ -62,4 +70,57 @@ export async function signIn(username: string, password: string): Promise<User> 
 
 export async function signOut(): Promise<void> {
   await request<void>("DELETE", "/session");
+}
+
+/** An ingredient or a step, optionally under a heading such as "For the sauce". */
+export interface Line {
+  section: string | null;
+  text: string;
+}
+
+export interface RecipeSummary {
+  id: string;
+  title: string;
+  description: string | null;
+  source_url: string | null;
+  author: string | null;
+  total_minutes: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Recipe extends RecipeSummary {
+  recipe_yield: string | null;
+  servings: number | null;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  ingredients: Line[];
+  steps: Line[];
+}
+
+export type RecipeDraft = Omit<Recipe, "id" | "created_at" | "updated_at">;
+
+export interface RecipePage {
+  items: RecipeSummary[];
+  total: number;
+}
+
+export function listRecipes(offset: number, limit: number): Promise<RecipePage> {
+  return request("GET", `/recipes?offset=${offset}&limit=${limit}`);
+}
+
+export function getRecipe(id: string): Promise<Recipe> {
+  return request("GET", `/recipes/${encodeURIComponent(id)}`);
+}
+
+export function createRecipe(draft: RecipeDraft): Promise<Recipe> {
+  return request("POST", "/recipes", draft);
+}
+
+export function updateRecipe(id: string, draft: RecipeDraft): Promise<Recipe> {
+  return request("PUT", `/recipes/${encodeURIComponent(id)}`, draft);
+}
+
+export function deleteRecipe(id: string): Promise<void> {
+  return request("DELETE", `/recipes/${encodeURIComponent(id)}`);
 }

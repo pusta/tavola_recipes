@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
-export function Logo() {
+export function Logo({ width = 220 }: { width?: number }) {
   return (
     <>
-      <img className="day" src="/brand/logo.svg" width="220" alt="Tavola" />
-      <img className="night" src="/brand/logo-reverse.svg" width="220" alt="Tavola" />
+      <img className="day" src="/brand/logo.svg" width={width} alt="Tavola" />
+      <img className="night" src="/brand/logo-reverse.svg" width={width} alt="Tavola" />
     </>
   );
 }

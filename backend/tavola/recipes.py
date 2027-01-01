@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from tavola.db import get_session, utcnow
 from tavola.models import Ingredient, Recipe, Step
 from tavola.schemas import RecipeIn, RecipeOut, RecipePage, RecipeSummary
+from tavola.sources import source_key
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
@@ -24,6 +25,7 @@ def _load(session: Session, recipe_id: UUID) -> Recipe:
 def _apply(recipe: Recipe, data: RecipeIn) -> None:
     for field, value in data.model_dump(exclude={"ingredients", "steps"}).items():
         setattr(recipe, field, value)
+    recipe.source_key = source_key(data.source_url)
     # Order is the order the lines arrive in.
     recipe.ingredients = [
         Ingredient(position=i, section=line.section, text=line.text)

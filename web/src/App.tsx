@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 
 import { getCurrentUser, isSetupRequired, setSessionEndedHandler, signOut, type User } from "./api";
+import { ImportScreen } from "./ImportScreen";
 import { Layout, NotFound } from "./Layout";
 import { Notice, UNREACHABLE } from "./Notice";
 import { RecipeEditor } from "./RecipeEditor";
@@ -64,6 +65,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<RecipeList />} />
               <Route path="/recipes/new" element={<RecipeEditor />} />
+              <Route path="/recipes/import" element={<ImportScreen />} />
               <Route path="/recipes/:id" element={<RecipePage />} />
               <Route path="/recipes/:id/edit" element={<RecipeEditor />} />
               <Route path="*" element={<NotFound />} />

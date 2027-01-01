@@ -21,6 +21,8 @@ class Recipe(Base):
 
     # Where the recipe came from. Kept as written so the original is always credited.
     source_url: Mapped[str | None] = mapped_column(String(2000))
+    # The link reduced to a comparable form, for spotting a recipe that was already imported.
+    source_key: Mapped[str | None] = mapped_column(String(2000), index=True)
     author: Mapped[str | None] = mapped_column(String(200))
 
     # The yield as the author wrote it ("Makes 24 cookies"), and the number to scale from.

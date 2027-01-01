@@ -5,8 +5,9 @@ Everything worth bringing to the table.
 Tavola is a self-hosted cookbook for recipes you write, find and make your own. One Docker
 container stores the recipes and serves the web app to every device on your network.
 
-The project is built in phases. So far you can sign in, browse the cookbook, and write, edit and
-delete recipes. Importing from a link, search, tags and an installable app come next.
+The project is built in phases. So far you can sign in, browse the cookbook, import a recipe from a
+link, and write, edit and delete recipes. Recipe photos, search, tags and an installable app come
+next.
 
 ## Run it
 
@@ -35,6 +36,18 @@ in the same browser).
 
 Sessions end after 30 days without use. Ten wrong passwords for one username lock sign-in for that
 username for 15 minutes.
+
+## Importing from a link
+
+Paste the address of a recipe page and Tavola reads the recipe from it, then shows it for review
+before anything is saved. It works on sites that publish their recipes in the standard
+[schema.org](https://schema.org/Recipe) format, and on the few hundred sites the
+[recipe-scrapers](https://github.com/hhursev/recipe-scrapers) library knows individually.
+
+Tavola fetches the page itself, identifying itself honestly as `Tavola`. Sites behind a paywall or
+strict bot protection will refuse it; those recipes have to be entered by hand. The server needs
+outbound internet access for imports, and it refuses links that point at private or local
+addresses.
 
 ## Layout
 

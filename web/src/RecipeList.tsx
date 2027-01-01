@@ -36,15 +36,21 @@ export function RecipeList() {
     <div className="stack">
       <div className="title-row">
         <h1>My recipes</h1>
-        <Link className="tv-button" to="/recipes/new">
-          <Icon name="add" />
-          Write a recipe
-        </Link>
+        <div className="actions">
+          <Link className="tv-button" to="/recipes/import">
+            <Icon name="import" />
+            Import from link
+          </Link>
+          <Link className="quiet-button" to="/recipes/new">
+            <Icon name="add" />
+            Write a recipe
+          </Link>
+        </div>
       </div>
 
       {first.status === "failed" && <Notice>{explain(first.error)}</Notice>}
       {first.status === "ready" && total === 0 && (
-        <p className="empty">Your cookbook is empty. Write your first recipe here.</p>
+        <p className="empty">Save your first recipe from a link or write one here.</p>
       )}
 
       <ul className="recipe-grid">

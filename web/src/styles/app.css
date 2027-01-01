@@ -413,3 +413,10 @@ p {
 .field-row .field:has(input[type="url"]) {
   grid-column: 1 / -1;
 }
+
+/* A confirmation or a prompt: an icon beside a short line. */
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}

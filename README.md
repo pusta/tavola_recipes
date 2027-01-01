@@ -21,7 +21,8 @@ automatically when you update the image. If you mount a host folder at `/data` i
 writable by user ID 1000.
 
 Images are published to `ghcr.io/pusta/tavola_recipes`. `latest` follows the `main` branch, and
-version tags such as `v1.2.3` publish `1.2.3` and `1.2`. To build from source instead, run
+each release publishes its version, so release `v0.7.0` is also available as `0.7.0` and `0.7`.
+[CHANGELOG.md](CHANGELOG.md) lists what each version added. To build from source instead, run
 `docker compose up -d --build`.
 
 ## Accounts
@@ -131,3 +132,11 @@ npm test
 ## License
 
 [AGPL-3.0](LICENSE)
+
+### Releasing
+
+Each milestone sets its version in `backend/pyproject.toml`, `web/package.json` and
+`web/package-lock.json`, and adds a section at the top of `CHANGELOG.md`; a test fails if they
+disagree. After the milestone is merged, publish a GitHub release from `main` with the tag
+`v` plus that version, such as `v0.7.0`. The tag builds and publishes the versioned image, and
+the build stops if the tag and the version in the code differ.

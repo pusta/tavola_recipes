@@ -9,8 +9,10 @@ description = "Tavola recipe manager: API and web host"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
 dependencies = [
+    "alembic>=1.14",
     "fastapi>=0.115",
     "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.32",
 ]
 
@@ -23,6 +25,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["tavola*"]
+
+[tool.setuptools.package-data]
+"tavola.migrations" = ["script.py.mako"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

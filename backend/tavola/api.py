@@ -2,8 +2,10 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from tavola import __version__
+from tavola.recipes import router as recipes
 
 router = APIRouter()
+router.include_router(recipes)
 
 
 class Health(BaseModel):

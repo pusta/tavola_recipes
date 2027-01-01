@@ -49,6 +49,16 @@ strict bot protection will refuse it; those recipes have to be entered by hand. 
 outbound internet access for imports, and it refuses links that point at private or local
 addresses.
 
+## Importing from another app
+
+Tavola can bring over a whole cookbook from [Mealie](https://mealie.io). In Mealie, create and
+download a backup under Settings, Backups, then upload the `.zip` from "Import from link", "Import a
+Mealie backup". Titles, descriptions, recipe notes, sources, yields, times, ingredients and steps
+are imported, and each recipe keeps the date it was added. Photos, tags, categories and ratings are
+not imported yet. Recipes already in the cookbook are skipped, so a backup can be imported again
+later without creating copies. Only recipes are read from the backup; its users and settings are
+ignored.
+
 ## Layout
 
 | Path | Contents |

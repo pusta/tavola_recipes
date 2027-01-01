@@ -31,11 +31,13 @@ export function setSessionEndedHandler(handler: () => void) {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // A file goes as a form upload; anything else as JSON.
+  const isUpload = body instanceof FormData;
   // The session travels in a cookie the browser attaches by itself.
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined || isUpload ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : isUpload ? body : JSON.stringify(body),
   });
   if (response.status === 401 && path !== "/session") onSessionEnded();
   if (!response.ok) {
@@ -143,4 +145,17 @@ export interface ImportProblem {
 
 export function importRecipe(url: string): Promise<ImportedRecipe> {
   return request("POST", "/imports", { url });
+}
+
+export interface CookbookImport {
+  imported: number;
+  already_saved: number;
+  failed: { title: string; reason: string }[];
+}
+
+/** Adds the recipes from a Mealie backup (.zip) to the cookbook. */
+export function importMealieBackup(file: File): Promise<CookbookImport> {
+  const form = new FormData();
+  form.append("file", file);
+  return request("POST", "/imports/mealie", form);
 }

@@ -420,3 +420,13 @@ p {
   align-items: flex-start;
   gap: 8px;
 }
+
+.field input[type="file"] {
+  padding: 8px;
+}
+
+/* A side route on a screen, set apart from its main task. */
+.aside {
+  padding-top: 24px;
+  border-top: 1px solid var(--tv-selected);
+}

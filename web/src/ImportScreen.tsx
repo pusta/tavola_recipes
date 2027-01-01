@@ -71,6 +71,14 @@ export function ImportScreen() {
           Enter it by hand
         </Link>
       </div>
+
+      <section className="stack-tight aside">
+        <h2>Moving from another app?</h2>
+        <p>
+          Bring your whole cookbook over at once.{" "}
+          <Link to="/recipes/import/mealie">Import a Mealie backup</Link>
+        </p>
+      </section>
     </form>
   );
 }

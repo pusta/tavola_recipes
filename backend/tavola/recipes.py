@@ -22,7 +22,7 @@ def _load(session: Session, recipe_id: UUID) -> Recipe:
     return recipe
 
 
-def _apply(recipe: Recipe, data: RecipeIn) -> None:
+def apply_draft(recipe: Recipe, data: RecipeIn) -> None:
     for field, value in data.model_dump(exclude={"ingredients", "steps"}).items():
         setattr(recipe, field, value)
     recipe.source_key = source_key(data.source_url)
@@ -54,7 +54,7 @@ def list_recipes(
 def create_recipe(data: RecipeIn, session: DbSession, response: Response) -> Recipe:
     now = utcnow()
     recipe = Recipe(created_at=now, updated_at=now)
-    _apply(recipe, data)
+    apply_draft(recipe, data)
     session.add(recipe)
     session.commit()
     response.headers["Location"] = f"/api/v1/recipes/{recipe.id}"
@@ -69,7 +69,7 @@ def get_recipe(recipe_id: UUID, session: DbSession) -> Recipe:
 @router.put("/{recipe_id}", response_model=RecipeOut)
 def replace_recipe(recipe_id: UUID, data: RecipeIn, session: DbSession) -> Recipe:
     recipe = _load(session, recipe_id)
-    _apply(recipe, data)
+    apply_draft(recipe, data)
     # Set by hand so that editing only an ingredient or step still counts as a change.
     recipe.updated_at = utcnow()
     session.commit()

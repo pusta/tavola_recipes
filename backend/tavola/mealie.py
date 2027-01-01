@@ -1,7 +1,8 @@
 """Reads the recipes out of a Mealie backup (the .zip made under Settings > Backups).
 
 Covers the recipe itself: title, description, source, yield, times, ingredients, steps, recipe
-notes and the recipe's photo. Tags, categories, ratings and meal plans are not read yet.
+notes, the recipe's photo, and its tags and categories (both become tags). Ratings, favorites
+and meal plans are not read yet.
 """
 
 import json
@@ -206,6 +207,23 @@ def _by_id(database: dict, table: str) -> dict[object, dict]:
     return {row.get("id"): row for row in database.get(table) or [] if isinstance(row, dict)}
 
 
+def _tag_names(database: dict) -> dict[object, list[str]]:
+    """Each recipe's Mealie tags and categories, which Tavola treats alike."""
+    names: dict[object, list[str]] = defaultdict(list)
+    for table, links, column in (
+        ("categories", "recipes_to_categories", "category_id"),
+        ("tags", "recipes_to_tags", "tag_id"),
+    ):
+        labels = _by_id(database, table)
+        for link in database.get(links) or []:
+            if not isinstance(link, dict):
+                continue
+            name = _one_line((labels.get(link.get(column)) or {}).get("name"))
+            if name and name[:50] not in names[link.get("recipe_id")]:
+                names[link.get("recipe_id")].append(name[:50])
+    return names
+
+
 def _load_database(archive: zipfile.ZipFile) -> dict:
     try:
         info = archive.getinfo(DATABASE_FILE)
@@ -263,6 +281,7 @@ def _recipes(archive: zipfile.ZipFile, database: dict) -> Iterator[ForeignRecipe
         steps = _by_recipe(database, "recipe_instructions")
         notes = _by_recipe(database, "notes")
         photos = _photo_loaders(archive)
+        tags = _tag_names(database)
 
         for row in database["recipes"]:
             if not isinstance(row, dict) or not row.get("id"):
@@ -285,6 +304,7 @@ def _recipes(archive: zipfile.ZipFile, database: dict) -> Iterator[ForeignRecipe
                         ingredients[recipe_id], lambda r: _ingredient(r, units, foods)
                     ),
                     steps=_lines(steps[recipe_id], lambda r: _one_line(r.get("text"))),
+                    tags=tags[recipe_id][:30],
                 )
             except ValidationError as error:
                 problem = error.errors()[0]["msg"]

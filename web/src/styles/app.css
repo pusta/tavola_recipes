@@ -493,3 +493,100 @@ label.quiet-button:focus-within {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Search and tags */
+
+.search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.search-field {
+  position: relative;
+  flex: 1 1 16rem;
+  display: flex;
+  align-items: center;
+}
+
+.search-field .icon {
+  position: absolute;
+  left: 12px;
+  color: var(--tv-heading);
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px 8px 44px;
+  border: 1px solid var(--tv-heading);
+  border-radius: var(--tv-radius);
+  background: var(--tv-surface);
+  color: var(--tv-text);
+  font: inherit;
+}
+
+.search-field input:focus-visible,
+.chip:focus-visible,
+.link-button:focus-visible {
+  outline: 3px solid var(--tv-heading);
+  outline-offset: 3px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--tv-heading);
+  border-radius: var(--tv-radius);
+  background: transparent;
+  color: var(--tv-text);
+  font: 1rem/1.5 var(--tv-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.chip .tv-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* A selected filter: the selection color, with a check so color isn't the only sign. */
+.chip[aria-pressed="true"] {
+  border-color: var(--tv-selected);
+  background: var(--tv-selected);
+  font-weight: 600;
+}
+
+.chip-count {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--tv-action);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.filter-summary {
+  padding-top: 8px;
+}

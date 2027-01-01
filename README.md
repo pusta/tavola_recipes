@@ -5,9 +5,9 @@ Everything worth bringing to the table.
 Tavola is a self-hosted cookbook for recipes you write, find and make your own. One Docker
 container stores the recipes and serves the web app to every device on your network.
 
-The project is built in phases. So far you can sign in, browse the cookbook, import recipes from a
-link or a Mealie backup, keep a photo with each recipe, and write, edit and delete recipes. Search,
-tags and an installable app come next.
+The project is built in phases. So far you can sign in, browse and search the cookbook, tag
+recipes, import them from a link or a Mealie backup, keep a photo with each, and write, edit and
+delete recipes. Favorites, collections and an installable app come next.
 
 ## Run it
 
@@ -49,6 +49,17 @@ strict bot protection will refuse it; those recipes have to be entered by hand. 
 outbound internet access for imports, and it refuses links that point at private or local
 addresses.
 
+## Search and tags
+
+The search box on My recipes looks through titles, descriptions, authors, source sites,
+ingredients and tags. A recipe must contain every word you type; case and accents are ignored, so
+"ragu" finds "Ragù". Recipes with the words in their title are listed first.
+
+Tags are made by typing them in the recipe editor and disappear when no recipe uses them. Filter
+the cookbook by one or more tags with the Tags button, or select a tag on a recipe page to see
+everything that shares it. The search and filters are kept in the page address, so a filtered view
+can be bookmarked.
+
 ## Photos
 
 Each recipe can have one photo. Importing from a link downloads the page's photo when you save, so
@@ -65,9 +76,10 @@ to keep recipes and photos together.
 Tavola can bring over a whole cookbook from [Mealie](https://mealie.io). In Mealie, create and
 download a backup under Settings, Backups, then upload the `.zip` from "Import from link", "Import a
 Mealie backup". Titles, descriptions, recipe notes, sources, yields, times, ingredients, steps and
-photos are imported, and each recipe keeps the date it was added. Tags, categories and ratings are
-not imported yet. Recipes already in the cookbook are skipped, so a backup can be imported again
-later without creating copies; a recipe imported earlier without its photo is given it. Only recipes are read from the backup; its users and settings are
+photos are imported, and each recipe keeps the date it was added. Mealie's tags and categories
+both become tags. Ratings and favorites are not imported yet. Recipes already in the cookbook are
+skipped, so a backup can be imported again later without creating copies; a recipe imported
+earlier without its photo or tags is given them. Only recipes are read from the backup; its users and settings are
 ignored.
 
 ## Layout

@@ -41,6 +41,13 @@ OptionalUrl = Annotated[
 Minutes = Annotated[int | None, Field(ge=0, le=10080)]
 
 
+def _one_spaced(value: object) -> object:
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+TagName = Annotated[str, BeforeValidator(_one_spaced), _text(50)]
+
+
 class Line(BaseModel):
     """An ingredient or a step, exactly as written."""
 
@@ -62,9 +69,18 @@ class RecipeIn(BaseModel):
     total_minutes: Minutes = None
     ingredients: Annotated[list[Line], Field(max_length=500)] = []
     steps: Annotated[list[Line], Field(max_length=500)] = []
+    # Tags are made by using them, and disappear when no recipe uses them any more.
+    tags: Annotated[list[TagName], Field(max_length=30)] = []
     # A picture on the web for the server to download and keep as the recipe's photo.
     # Left out, the photo stays as it is. A download that fails doesn't stop the save.
     photo_url: OptionalUrl = None
+
+
+def _tag_names(value: object) -> object:
+    # Accepts the stored tags as well as plain names.
+    if isinstance(value, list | tuple):
+        return [getattr(item, "name", item) for item in value]
+    return value
 
 
 class Photo(BaseModel):
@@ -82,6 +98,7 @@ class RecipeSummary(BaseModel):
     source_url: str | None
     author: str | None
     total_minutes: int | None
+    tags: Annotated[list[str], BeforeValidator(_tag_names)] = []
     created_at: datetime
     updated_at: datetime
     photo_version: Annotated[str | None, Field(exclude=True)] = None
@@ -167,3 +184,9 @@ class PasswordChange(BaseModel):
     new_password: Password
     # Required when changing your own password.
     current_password: Annotated[str | None, StringConstraints(max_length=200)] = None
+
+
+class TagCount(BaseModel):
+    name: str
+    # How many recipes carry the tag.
+    recipes: int

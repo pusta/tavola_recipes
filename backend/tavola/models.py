@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import ForeignKey, String, Text, false
+from sqlalchemy import Column, ForeignKey, String, Table, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from tavola.db import Base, UTCDateTime, utcnow
@@ -10,6 +10,26 @@ from tavola.db import Base, UTCDateTime, utcnow
 def new_id() -> str:
     # Random IDs rather than counters, so a device can create a recipe before it reaches the server.
     return str(uuid4())
+
+
+recipe_tags = Table(
+    "recipe_tags",
+    Base.metadata,
+    Column("recipe_id", ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True),
+    Column("tag_id", ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True, index=True),
+)
+
+
+class Tag(Base):
+    """A label the household puts on recipes, such as "Weeknight" or "Dessert"."""
+
+    __tablename__ = "tags"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    # As first typed, for display.
+    name: Mapped[str] = mapped_column(String(50))
+    # The name without case or accents, so "Dessert" and "dessert" are one tag.
+    key: Mapped[str] = mapped_column(String(50), unique=True)
 
 
 class Recipe(Base):
@@ -44,6 +64,11 @@ class Recipe(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
+    # The title, and everything a search looks through, without case or accents.
+    search_title: Mapped[str] = mapped_column(Text, default="", server_default="")
+    search_text: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+    tags: Mapped[list[Tag]] = relationship(secondary=recipe_tags, order_by=Tag.key, lazy="selectin")
     ingredients: Mapped[list["Ingredient"]] = relationship(
         order_by="Ingredient.position", cascade="all, delete-orphan", passive_deletes=True
     )

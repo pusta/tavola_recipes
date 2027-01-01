@@ -114,6 +114,15 @@ def database() -> dict:
             {"id": "f-beef", "name": "ground beef"},
             {"id": "f-bread", "name": "bread"},
         ],
+        "categories": [{"id": "c-dinner", "name": "Dinner"}],
+        "tags": [{"id": "t-italian", "name": "Italian"}, {"id": "t-sunday", "name": " Sunday "}],
+        "recipes_to_categories": [{"recipe_id": RAGU_ID, "category_id": "c-dinner"}],
+        "recipes_to_tags": [
+            {"recipe_id": RAGU_ID, "tag_id": "t-italian"},
+            {"recipe_id": RAGU_ID, "tag_id": "t-sunday"},
+            {"recipe_id": RAGU_ID, "tag_id": "t-italian"},
+            {"recipe_id": RAGU_ID, "tag_id": "t-deleted"},
+        ],
         "users": [{"id": "u1", "password": "secret-hash"}],
     }
 
@@ -134,6 +143,12 @@ def backup(
             )
     buffer.seek(0)
     return buffer
+
+
+def summary(**counts: int) -> dict:
+    """What the import reports, with everything not named being zero."""
+    blank = {"imported": 0, "already_saved": 0, "photos_added": 0, "tags_added": 0, "failed": []}
+    return {**blank, **counts}
 
 
 def upload(client: TestClient, file: io.BytesIO):
@@ -172,6 +187,8 @@ def test_reads_a_recipe_with_its_sections_times_and_notes():
             {"section": "Finish", "text": "Toss with pasta."},
         ],
         "photo_url": None,
+        # Mealie's categories and tags both become tags.
+        "tags": ["Dinner", "Italian", "Sunday"],
     }
 
 
@@ -260,7 +277,7 @@ def test_an_oversized_database_is_refused(monkeypatch: pytest.MonkeyPatch):
 def test_upload_adds_the_recipes_to_the_cookbook(client: TestClient):
     response = upload(client, backup())
     assert response.status_code == 200
-    assert response.json() == {"imported": 2, "already_saved": 0, "photos_added": 0, "failed": []}
+    assert response.json() == summary(imported=2, already_saved=0, photos_added=0)
     page = client.get("/api/v1/recipes").json()
     # Newest first by the date each was added in Mealie, not by when the import ran.
     assert [item["title"] for item in page["items"]] == ["Toast", "Sunday ragù"]
@@ -271,24 +288,14 @@ def test_upload_adds_the_recipes_to_the_cookbook(client: TestClient):
 
 def test_uploading_the_same_backup_twice_adds_nothing(client: TestClient):
     upload(client, backup())
-    assert upload(client, backup()).json() == {
-        "imported": 0,
-        "already_saved": 2,
-        "photos_added": 0,
-        "failed": [],
-    }
+    assert upload(client, backup()).json() == summary(imported=0, already_saved=2, photos_added=0)
     assert client.get("/api/v1/recipes").json()["total"] == 2
 
 
 def test_recipes_whose_link_is_already_saved_are_skipped(client: TestClient):
     saved = {"title": "My ragù", "source_url": "http://example.com/recipes/ragu?utm_source=x"}
     client.post("/api/v1/recipes", json=saved)
-    assert upload(client, backup()).json() == {
-        "imported": 1,
-        "already_saved": 1,
-        "photos_added": 0,
-        "failed": [],
-    }
+    assert upload(client, backup()).json() == summary(imported=1, already_saved=1, photos_added=0)
     titles = [item["title"] for item in client.get("/api/v1/recipes").json()["items"]]
     assert sorted(titles) == ["My ragù", "Toast"]
 
@@ -307,12 +314,7 @@ def test_an_imported_recipe_can_be_edited_and_deleted_and_reimported(client: Tes
     # Editing doesn't make the next import see it as new.
     assert upload(client, backup()).json()["imported"] == 0
     client.delete(f"/api/v1/recipes/{toast['id']}")
-    assert upload(client, backup()).json() == {
-        "imported": 1,
-        "already_saved": 1,
-        "photos_added": 0,
-        "failed": [],
-    }
+    assert upload(client, backup()).json() == summary(imported=1, already_saved=1, photos_added=0)
 
 
 def test_a_file_that_is_not_a_backup_is_rejected(client: TestClient):
@@ -359,7 +361,7 @@ def test_a_second_upload_adds_photos_to_recipes_imported_without_them(client: Te
     assert all(r["photo"] is None for r in client.get("/api/v1/recipes").json()["items"])
 
     again = upload(client, backup(photos={RAGU_ID: picture("WEBP")}))
-    assert again.json() == {"imported": 0, "already_saved": 2, "photos_added": 1, "failed": []}
+    assert again.json() == summary(imported=0, already_saved=2, photos_added=1)
     _, ragu = client.get("/api/v1/recipes").json()["items"]
     first_photo = ragu["photo"]
     assert client.get(first_photo["full"]).status_code == 200
@@ -374,3 +376,29 @@ def test_a_broken_photo_does_not_stop_the_recipe_importing(client: TestClient):
     response = upload(client, backup(photos={RAGU_ID: b"not a picture"}))
     assert response.json()["imported"] == 2
     assert all(r["photo"] is None for r in client.get("/api/v1/recipes").json()["items"])
+
+
+# Tags
+
+
+def test_upload_brings_tags_and_categories_as_tags(client: TestClient):
+    upload(client, backup())
+    toast, ragu = client.get("/api/v1/recipes").json()["items"]
+    assert ragu["tags"] == ["Dinner", "Italian", "Sunday"] and toast["tags"] == []
+    assert client.get("/api/v1/recipes", params={"tag": "italian"}).json()["total"] == 1
+
+
+def test_a_second_upload_adds_tags_to_recipes_imported_without_them(client: TestClient):
+    untagged = database()
+    untagged["recipes_to_tags"] = untagged["recipes_to_categories"] = []
+    upload(client, backup(untagged))
+    assert upload(client, backup()).json() == summary(already_saved=2, tags_added=1)
+    _, ragu = client.get("/api/v1/recipes").json()["items"]
+    assert ragu["tags"] == ["Dinner", "Italian", "Sunday"]
+    # The new tags are searchable straight away.
+    assert client.get("/api/v1/recipes", params={"q": "sunday italian"}).json()["total"] == 1
+
+    # Tags the cook has since chosen are theirs to keep.
+    client.put(f"/api/v1/recipes/{ragu['id']}", json={"title": "Sunday ragù", "tags": ["Mine"]})
+    assert upload(client, backup()).json() == summary(already_saved=2)
+    assert client.get(f"/api/v1/recipes/{ragu['id']}").json()["tags"] == ["Mine"]

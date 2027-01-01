@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { formatLines, formatMinutes, groupLines, parseLines, siteName } from "./recipeText";
+import {
+  addTags,
+  formatLines,
+  formatMinutes,
+  groupLines,
+  parseLines,
+  siteName,
+} from "./recipeText";
 
 describe("parseLines", () => {
   it("reads one item per line, skipping blanks and trimming", () => {
@@ -82,5 +89,29 @@ describe("siteName", () => {
   it("shows the host without www", () => {
     expect(siteName("https://www.example.com/recipes/ragu?x=1")).toBe("example.com");
     expect(siteName("not a url")).toBe("not a url");
+  });
+});
+
+describe("addTags", () => {
+  it("adds typed tags, split on commas and tidied", () => {
+    expect(addTags(["Dinner"], " Italian ,  slow   cooker,, ")).toEqual([
+      "Dinner",
+      "Italian",
+      "slow cooker",
+    ]);
+  });
+
+  it("does not add a tag the recipe already has, whatever its capitalization", () => {
+    expect(addTags(["Dinner"], "dinner, DINNER, Dessert, dessert")).toEqual(["Dinner", "Dessert"]);
+  });
+
+  it("leaves the tags alone when nothing was typed", () => {
+    expect(addTags(["Dinner"], "  ")).toEqual(["Dinner"]);
+  });
+
+  it("keeps tags within the length and count the server accepts", () => {
+    expect(addTags([], "x".repeat(80))[0]).toHaveLength(50);
+    const many = Array.from({ length: 40 }, (_, n) => `tag${n}`).join(",");
+    expect(addTags([], many)).toHaveLength(30);
   });
 });

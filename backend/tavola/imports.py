@@ -13,7 +13,7 @@ from tavola.fetching import FetchError
 from tavola.importing import ImportedRecipe, NotARecipe, read_recipe
 from tavola.models import Recipe, new_id
 from tavola.photos import BadPhoto
-from tavola.recipes import DataDir, apply_draft, set_photo
+from tavola.recipes import DataDir, apply_draft, set_photo, set_tags
 from tavola.schemas import OptionalUrl
 from tavola.sources import source_key
 
@@ -86,6 +86,8 @@ class CookbookImport(BaseModel):
     already_saved: int
     # Of those, how many had no photo and were given the one from the backup.
     photos_added: int
+    # Of those, how many had no tags and were given the ones from the backup.
+    tags_added: int
     # Recipes that couldn't be converted.
     failed: list[SkippedRecipe]
 
@@ -109,7 +111,7 @@ def import_mealie_backup(
 
     Recipes imported from the same backup before, or whose link is already saved, are not
     added again, so it is safe to upload a backup more than once. One that was imported before
-    and has no photo is given its photo from the backup.
+    and has no photo or no tags is given them from the backup.
     """
     try:
         found = mealie.read_backup(file.file)
@@ -126,7 +128,7 @@ def import_mealie_backup(
     # the cook kept both in Mealie, so both are brought over.
     known_links = set(db.scalars(select(Recipe.source_key).where(Recipe.source_key.is_not(None))))
 
-    result = CookbookImport(imported=0, already_saved=0, photos_added=0, failed=[])
+    result = CookbookImport(imported=0, already_saved=0, photos_added=0, tags_added=0, failed=[])
     now = utcnow()
     for item in found:
         if item.recipe is None:
@@ -137,6 +139,9 @@ def import_mealie_backup(
             result.already_saved += 1
             if not saved.photo_version and _add_photo(data_dir, saved, item):
                 result.photos_added += 1
+            if not saved.tags and item.recipe.tags:
+                set_tags(db, saved, item.recipe.tags)
+                result.tags_added += 1
             continue
         if source_key(item.recipe.source_url) in known_links:
             result.already_saved += 1
@@ -145,7 +150,7 @@ def import_mealie_backup(
         recipe = Recipe(
             id=new_id(), origin=item.origin, created_at=item.created_at or now, updated_at=now
         )
-        apply_draft(recipe, item.recipe)
+        apply_draft(db, recipe, item.recipe)
         db.add(recipe)
         imported_before[item.origin] = recipe
         _add_photo(data_dir, recipe, item)

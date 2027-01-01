@@ -21,50 +21,50 @@ def static_dir(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def client(static_dir: Path) -> TestClient:
-    return TestClient(create_app(Settings(static_dir=static_dir)))
+def web(static_dir: Path, settings: Settings) -> TestClient:
+    settings.static_dir = static_dir
+    return TestClient(create_app(settings))
 
 
-def test_health_reports_version():
-    client = TestClient(create_app(Settings()))
+def test_health_reports_version(client: TestClient):
     response = client.get("/api/v1/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "version": __version__}
 
 
-def test_api_only_mode_serves_no_web_app():
-    client = TestClient(create_app(Settings()))
+def test_api_only_mode_serves_no_web_app(client: TestClient):
     assert client.get("/").status_code == 404
 
 
-def test_root_serves_index_without_caching(client: TestClient):
-    response = client.get("/")
+def test_root_serves_index_without_caching(web: TestClient):
+    response = web.get("/")
     assert response.status_code == 200
     assert "Tavola" in response.text
     assert response.headers["cache-control"] == "no-cache"
 
 
-def test_static_files_are_served(client: TestClient):
-    assert "tavola" in client.get("/assets/app.js").text
-    assert client.get("/brand/favicon.svg").text == "<svg/>"
+def test_static_files_are_served(web: TestClient):
+    assert "tavola" in web.get("/assets/app.js").text
+    assert web.get("/brand/favicon.svg").text == "<svg/>"
 
 
-def test_client_side_routes_fall_back_to_index(client: TestClient):
-    response = client.get("/recipes/42")
+def test_client_side_routes_fall_back_to_index(web: TestClient):
+    response = web.get("/recipes/42")
     assert response.status_code == 200
     assert "Tavola" in response.text
 
 
-def test_unknown_api_paths_are_not_swallowed_by_the_web_app(client: TestClient):
-    assert client.get("/api/v1/nope").status_code == 404
-    assert client.get("/api").status_code == 404
+def test_unknown_api_paths_are_not_swallowed_by_the_web_app(web: TestClient):
+    assert web.get("/api/v1/nope").status_code == 404
+    assert web.get("/api").status_code == 404
 
 
-def test_paths_cannot_escape_the_web_root(client: TestClient):
-    response = client.get("/%2e%2e/secret.txt")
+def test_paths_cannot_escape_the_web_root(web: TestClient):
+    response = web.get("/%2e%2e/secret.txt")
     assert "outside the web root" not in response.text
 
 
-def test_missing_index_is_a_startup_error(tmp_path: Path):
+def test_missing_index_is_a_startup_error(tmp_path: Path, settings: Settings):
+    settings.static_dir = tmp_path
     with pytest.raises(RuntimeError, match="index.html"):
-        create_app(Settings(static_dir=tmp_path))
+        create_app(settings)

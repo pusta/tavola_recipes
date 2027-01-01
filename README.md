@@ -5,8 +5,10 @@ Everything worth bringing to the table.
 Tavola is a self-hosted cookbook for recipes you write, find and make your own. One Docker
 container stores the recipes and serves the web app to every device on your network.
 
-The project is built in phases. So far it contains the foundation: the API skeleton, the branded
-web shell, the container image and the automated builds.
+The project is built in phases. So far it contains the foundation (branded web shell, container
+image, automated builds) and the recipe store: a database and an API to create, read, update and
+delete recipes. The web screens for recipes, logins and importing from a link come next. Until
+logins arrive the API is open to anyone who can reach the server, so keep it on your home network.
 
 ## Run it
 
@@ -14,8 +16,10 @@ web shell, the container image and the automated builds.
 docker compose up -d
 ```
 
-Then open <http://localhost:8080>. Recipes and images will live in the `tavola-data` volume,
-mounted at `/data` in the container.
+Then open <http://localhost:8080>. Recipes are stored in `tavola.db` in the `tavola-data` volume,
+mounted at `/data` in the container. The database is created on first start and upgraded
+automatically when you update the image. If you mount a host folder at `/data` instead, make it
+writable by user ID 1000.
 
 Images are published to `ghcr.io/pusta/tavola_recipes`. `latest` follows the `main` branch, and
 version tags such as `v1.2.3` publish `1.2.3` and `1.2`. To build from source instead, run
@@ -41,9 +45,14 @@ API, on port 8000:
 cd backend
 python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
-.venv/bin/uvicorn tavola.main:app --reload --port 8000
+.venv/bin/uvicorn tavola.main:create_app --factory --reload --port 8000
 .venv/bin/pytest
 ```
+
+The development database is `backend/data/tavola.db`. After changing `tavola/models.py`, write the
+matching migration with `.venv/bin/alembic revision --autogenerate -m "what changed"` and review
+the file it creates in `tavola/migrations/versions`. A test fails if the models and migrations
+disagree.
 
 Web app, on port 5173 with `/api` proxied to the API:
 
@@ -57,7 +66,7 @@ npm run dev
 
 | Variable | Default in the image | Purpose |
 | --- | --- | --- |
-| `TAVOLA_DATA_DIR` | `/data` | Where the database and archived images are stored. |
+| `TAVOLA_DATA_DIR` | `/data` | Where the database and archived images are stored. Defaults to `./data` outside the image. |
 | `TAVOLA_STATIC_DIR` | `/app/static` | The built web app to serve. Leave unset to run the API alone. |
 
 ## License

@@ -129,10 +129,6 @@ npm test
 | `TAVOLA_STATIC_DIR` | `/app/static` | The built web app to serve. Leave unset to run the API alone. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of your reverse proxy, if you use one for HTTPS. Tavola then knows the connection is secure and restricts the login cookie to HTTPS. |
 
-## License
-
-[AGPL-3.0](LICENSE)
-
 ### Releasing
 
 Each milestone sets its version in `backend/pyproject.toml`, `web/package.json` and
@@ -140,3 +136,7 @@ Each milestone sets its version in `backend/pyproject.toml`, `web/package.json` 
 disagree. After the milestone is merged, publish a GitHub release from `main` with the tag
 `v` plus that version, such as `v0.7.0`. The tag builds and publishes the versioned image, and
 the build stops if the tag and the version in the code differ.
+
+## License
+
+[AGPL-3.0](LICENSE)

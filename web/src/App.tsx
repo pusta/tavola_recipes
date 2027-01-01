@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getCurrentUser, isSetupRequired, signOut, type User } from "./api";
+import { BrowserRouter, Route, Routes } from "react-router";
+
+import { getCurrentUser, isSetupRequired, setSessionEndedHandler, signOut, type User } from "./api";
+import { Layout, NotFound } from "./Layout";
 import { Notice, UNREACHABLE } from "./Notice";
+import { RecipeEditor } from "./RecipeEditor";
+import { RecipeList } from "./RecipeList";
+import { RecipePage } from "./RecipePage";
 import { SetupScreen } from "./SetupScreen";
 import { SignInScreen } from "./SignInScreen";
 import { Welcome } from "./Welcome";
@@ -29,6 +35,8 @@ export function App() {
 
   useEffect(() => {
     void load();
+    // A session that expires mid-visit returns to the sign-in screen.
+    setSessionEndedHandler(() => setStage({ name: "signed-out" }));
   }, [load]);
 
   const signedIn = (user: User) => setStage({ name: "signed-in", user });
@@ -51,16 +59,17 @@ export function App() {
       return <SignInScreen onDone={signedIn} />;
     case "signed-in":
       return (
-        <Welcome>
-          <p className="muted">Signed in as {stage.user.display_name}</p>
-          <button
-            className="quiet-button"
-            type="button"
-            onClick={() => void signOut().finally(load)}
-          >
-            Sign out
-          </button>
-        </Welcome>
+        <BrowserRouter>
+          <Layout user={stage.user} onSignOut={() => void signOut().finally(load)}>
+            <Routes>
+              <Route path="/" element={<RecipeList />} />
+              <Route path="/recipes/new" element={<RecipeEditor />} />
+              <Route path="/recipes/:id" element={<RecipePage />} />
+              <Route path="/recipes/:id/edit" element={<RecipeEditor />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Layout>
+        </BrowserRouter>
       );
   }
 }

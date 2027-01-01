@@ -5,10 +5,8 @@ Everything worth bringing to the table.
 Tavola is a self-hosted cookbook for recipes you write, find and make your own. One Docker
 container stores the recipes and serves the web app to every device on your network.
 
-The project is built in phases. So far it contains the foundation (branded web shell, container
-image, automated builds), the recipe store (a database and an API to create, read, update and
-delete recipes) and household accounts. The web screens for recipes and importing from a link come
-next.
+The project is built in phases. So far you can sign in, browse the cookbook, and write, edit and
+delete recipes. Importing from a link, search, tags and an installable app come next.
 
 ## Run it
 
@@ -73,6 +71,7 @@ Web app, on port 5173 with `/api` proxied to the API:
 cd web
 npm install
 npm run dev
+npm test
 ```
 
 ## Configuration

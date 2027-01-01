@@ -74,7 +74,17 @@ function RecipeView({ recipe, justSaved, photoFailed }: RecipeViewProps) {
         )}
       </header>
 
-      {recipe.photo && <img className="recipe-photo" src={recipe.photo.full} alt={recipe.title} />}
+      {recipe.photo && (
+        <a
+          className="recipe-photo-link"
+          href={recipe.photo.full}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open the whole photo of ${recipe.title}`}
+        >
+          <img className="recipe-photo" src={recipe.photo.full} alt={recipe.title} />
+        </a>
+      )}
 
       {recipe.description && <p className="recipe-note">{recipe.description}</p>}
 

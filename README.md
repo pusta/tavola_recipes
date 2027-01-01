@@ -56,7 +56,8 @@ it stays in your cookbook even if the original site changes. You can also choose
 device in the editor (JPEG, PNG, WebP or GIF, up to 20 MB).
 
 Photos live in `/data/photos`, beside the database. Tavola keeps the file as it arrived, a version
-sized for screens, and a small 4:3 crop for the cookbook's cards. Back up the whole `/data` volume
+sized for screens, and a small 4:3 crop for the cookbook's cards. The recipe page shows the photo
+in the same 4:3 frame, cropped around its middle; select it to open the whole picture. Back up the whole `/data` volume
 to keep recipes and photos together.
 
 ## Importing from another app

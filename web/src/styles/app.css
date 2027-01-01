@@ -448,12 +448,20 @@ p {
   background: var(--tv-selected);
 }
 
-/* The whole picture, in its own proportions. */
+/* One standard 4:3 frame, the same shape as the cards, whatever shape the picture is.
+   Tall or wide pictures are cropped around their middle; the link opens the whole picture. */
+.recipe-photo-link {
+  display: block;
+  border-radius: var(--tv-radius);
+}
+
 .recipe-photo {
   display: block;
   width: 100%;
-  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
   border-radius: var(--tv-radius);
+  background: var(--tv-selected);
 }
 
 .photo-preview {

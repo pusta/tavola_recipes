@@ -1,0 +1,12 @@
+.git
+.github
+Tavola
+data
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+**/node_modules
+web/dist
+**/.DS_Store

@@ -1,0 +1,46 @@
+:root {
+  --tv-display: "Fraunces", Georgia, serif;
+  --tv-body: system-ui, sans-serif;
+  --tv-radius: 12px;
+  --tv-gap: 16px;
+}
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --tv-page: #FFF8EA;
+  --tv-surface: #FFFFFF;
+  --tv-text: #242920;
+  --tv-heading: #354D31;
+  --tv-action: #AE4029;
+  --tv-on-action: #FFF8EA;
+  --tv-selected: #D7DEBE;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --tv-page: #191E18;
+  --tv-surface: #242920;
+  --tv-text: #FFF8EA;
+  --tv-heading: #D7DEBE;
+  --tv-action: #FF9679;
+  --tv-on-action: #242920;
+  --tv-selected: #354D31;
+}
+.tv-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: var(--tv-radius);
+  font: 600 1rem/1.5 var(--tv-body);
+  background: var(--tv-action);
+  color: var(--tv-on-action);
+  cursor: pointer;
+}
+.tv-button:focus-visible {
+  outline: 3px solid var(--tv-heading);
+  outline-offset: 3px;
+}
+.tv-icon { width: 24px; height: 24px; flex: none; }

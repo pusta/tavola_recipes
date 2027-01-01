@@ -1,0 +1,12 @@
+services:
+  tavola:
+    image: ghcr.io/pusta/tavola_recipes:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - tavola-data:/data
+
+volumes:
+  tavola-data:

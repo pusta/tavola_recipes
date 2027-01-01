@@ -91,6 +91,8 @@ export interface RecipeSummary {
   source_url: string | null;
   author: string | null;
   total_minutes: number | null;
+  /** In alphabetical order. */
+  tags: string[];
   /** Addresses on this server: a 4:3 crop for cards and the whole picture. */
   photo: { card: string; full: string } | null;
   created_at: string;
@@ -116,8 +118,32 @@ export interface RecipePage {
   total: number;
 }
 
-export function listRecipes(offset: number, limit: number): Promise<RecipePage> {
-  return request("GET", `/recipes?offset=${offset}&limit=${limit}`);
+export interface RecipeFilter {
+  /** Words to look for in titles, descriptions, authors, sites, ingredients and tags. */
+  q: string;
+  /** A recipe must carry every one of these. */
+  tags: string[];
+}
+
+export function listRecipes(
+  offset: number,
+  limit: number,
+  filter?: RecipeFilter,
+): Promise<RecipePage> {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (filter?.q) params.set("q", filter.q);
+  for (const tag of filter?.tags ?? []) params.append("tag", tag);
+  return request("GET", `/recipes?${params}`);
+}
+
+export interface TagCount {
+  name: string;
+  /** How many recipes carry the tag. */
+  recipes: number;
+}
+
+export function listTags(): Promise<TagCount[]> {
+  return request("GET", "/tags");
 }
 
 export function getRecipe(id: string): Promise<Recipe> {
@@ -166,6 +192,7 @@ export interface CookbookImport {
   imported: number;
   already_saved: number;
   photos_added: number;
+  tags_added: number;
   failed: { title: string; reason: string }[];
 }
 

@@ -99,6 +99,19 @@ function RecipeView({ recipe, justSaved, photoFailed }: RecipeViewProps) {
         </dl>
       )}
 
+      {recipe.tags.length > 0 && (
+        <ul className="chips" aria-label="Tags">
+          {recipe.tags.map((tag) => (
+            <li key={tag}>
+              <Link className="chip" to={`/?tag=${encodeURIComponent(tag)}`}>
+                <Icon name="tag" />
+                {tag}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {recipe.ingredients.length > 0 && (
         <section className="stack-tight">
           <h2>Ingredients</h2>

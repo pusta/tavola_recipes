@@ -65,3 +65,17 @@ export function siteName(url: string): string {
     return url;
   }
 }
+
+/**
+ * Adds what was typed to a recipe's tags. Commas separate tags, and a tag the recipe
+ * already has, in any capitalization, is not added twice.
+ */
+export function addTags(current: string[], typed: string): string[] {
+  const tags = [...current];
+  for (const piece of typed.split(",")) {
+    const tag = piece.trim().replace(/\s+/g, " ").slice(0, 50).trim();
+    const known = tags.some((existing) => existing.toLowerCase() === tag.toLowerCase());
+    if (tag && !known && tags.length < 30) tags.push(tag);
+  }
+  return tags;
+}

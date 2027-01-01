@@ -47,6 +47,7 @@ def test_reads_a_recipe_from_structured_data():
             {"section": None, "text": "Toss with tagliatelle."},
         ],
         "photo_url": "https://www.example.com/images/ragu.jpg",
+        "tags": [],
     }
 
 

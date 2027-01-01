@@ -5,6 +5,7 @@ import {
   ApiError,
   createRecipe,
   getRecipe,
+  listTags,
   type ImportedRecipe,
   type RecipeDraft,
   removePhoto,
@@ -16,6 +17,7 @@ import { Icon } from "./Icon";
 import { NotFound } from "./Layout";
 import { explain, Notice } from "./Notice";
 import { formatLines, parseLines } from "./recipeText";
+import { TagsField } from "./TagsField";
 import { useLoad, useTitle } from "./useLoad";
 
 /**
@@ -90,7 +92,7 @@ type Form = ReturnType<typeof toForm>;
 // The photo is either left as it came, replaced by a file from this device, or absent.
 type PhotoChoice = { kind: "asis" } | { kind: "file"; file: File; preview: string } | { kind: "none" };
 
-function toDraft(form: Form): RecipeDraft {
+function toDraft(form: Form, tags: string[]): RecipeDraft {
   const text = (value: string) => value.trim() || null;
   // Blank means unknown, which is kept blank rather than saved as zero.
   const number = (value: string) => (value.trim() === "" ? null : Number(value));
@@ -106,6 +108,7 @@ function toDraft(form: Form): RecipeDraft {
     total_minutes: number(form.total_minutes),
     ingredients: parseLines(form.ingredients),
     steps: parseLines(form.steps),
+    tags,
   };
 }
 
@@ -123,6 +126,9 @@ interface RecipeFormProps {
 function RecipeForm({ heading, initial, id, review, photo }: RecipeFormProps) {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => toForm(initial));
+  const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
+  // Tags already in the cookbook, offered as suggestions. The form works without them.
+  const known = useLoad(listTags, []);
   const [choice, setChoice] = useState<PhotoChoice>({ kind: photo ? "asis" : "none" });
   const preview = choice.kind === "file" ? choice.preview : choice.kind === "asis" ? photo : null;
 
@@ -149,7 +155,7 @@ function RecipeForm({ heading, initial, id, review, photo }: RecipeFormProps) {
     setBusy(true);
     setProblem(null);
     try {
-      const draft = toDraft(form);
+      const draft = toDraft(form, tags);
       // An imported draft's photo is fetched by the server as part of saving.
       if (!id && choice.kind === "asis") draft.photo_url = initial?.photo_url ?? null;
       const saved = id ? await updateRecipe(id, draft) : await createRecipe(draft);
@@ -252,6 +258,12 @@ function RecipeForm({ heading, initial, id, review, photo }: RecipeFormProps) {
         hint="One per line. Headings work the same way."
         rows={12}
         {...bind("steps")}
+      />
+
+      <TagsField
+        value={tags}
+        onChange={setTags}
+        suggestions={known.status === "ready" ? known.data.map((tag) => tag.name) : []}
       />
 
       <fieldset className="field-row">
